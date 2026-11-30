@@ -1,6 +1,6 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useState } from 'react';
-import { StyleSheet, Text, TextInput, View } from 'react-native';
+import { StyleSheet, TextInput, View } from 'react-native';
 
 import AnimatedIconButton from '../components/AnimatedIconButton';
 import GenderSelector from '../components/GenderSelector';
@@ -39,7 +39,6 @@ export default function AntrenmanScreen() {
           <Ionicons name="swap-horizontal" size={26} color="#FFFFFF" />
         </AnimatedIconButton>
       </View>
-      <Text style={styles.title}>Antrenman</Text>
     </View>
   );
 }
@@ -73,11 +72,5 @@ const styles = StyleSheet.create({
     alignItems: 'flex-end',
     marginTop: 8,
     marginHorizontal: 16,
-  },
-  title: {
-    color: '#FFFFFF',
-    fontSize: 24,
-    fontWeight: '600',
-    margin: 24,
   },
 });

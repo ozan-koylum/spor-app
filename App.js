@@ -2,7 +2,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { DarkTheme, NavigationContainer } from '@react-navigation/native';
 import { StatusBar } from 'expo-status-bar';
-import { StyleSheet, Text } from 'react-native';
+import { StyleSheet } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 
 import AntrenmanScreen from './src/screens/AntrenmanScreen';
@@ -22,7 +22,7 @@ const theme = {
 };
 
 function TakvimPlaceholder() {
-  return <Text style={styles.title}>Takvim</Text>;
+  return null;
 }
 
 export default function App() {
@@ -62,11 +62,5 @@ const styles = StyleSheet.create({
   tabBar: {
     backgroundColor: '#191919',
     borderTopWidth: 0,
-  },
-  title: {
-    color: '#FFFFFF',
-    fontSize: 24,
-    fontWeight: '600',
-    margin: 24,
   },
 });
