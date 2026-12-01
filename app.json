@@ -1,5 +1,6 @@
 {
   "expo": {
+    "scheme": "sporapp",
     "name": "spor-app",
     "slug": "spor-app",
     "version": "1.0.0",
