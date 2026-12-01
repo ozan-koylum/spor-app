@@ -27,7 +27,6 @@ import {
 
 import { AuthProvider } from './src/context/AuthContext';
 import { useAuth } from './src/hooks/useAuth';
-
 import { supabase } from './src/services/supabase';
 import { signOut } from './src/services/auth';
 
@@ -58,12 +57,12 @@ const theme = {
   },
 };
 
-// Mevcut Takvim ekranı
+// Develop branch'indeki boş Takvim placeholder'ı
 function TakvimPlaceholder() {
-  return <Text style={styles.title}>Takvim</Text>;
+  return null;
 }
 
-// Giriş yapmamış kullanıcı için profil görünümü
+// Misafir kullanıcı için profil görünümü
 function GuestProfile({ navigation }) {
   return (
     <View style={styles.guestContainer}>
@@ -73,7 +72,9 @@ function GuestProfile({ navigation }) {
         color="#999999"
       />
 
-      <Text style={styles.guestTitle}>Profil</Text>
+      <Text style={styles.guestTitle}>
+        Profil
+      </Text>
 
       <Text style={styles.guestDescription}>
         Profilinizi görüntülemek için giriş yapmalısınız.
@@ -85,13 +86,15 @@ function GuestProfile({ navigation }) {
           navigation.getParent()?.navigate('Login');
         }}
       >
-        <Text style={styles.buttonText}>Giriş Yap</Text>
+        <Text style={styles.buttonText}>
+          Giriş Yap
+        </Text>
       </Pressable>
     </View>
   );
 }
 
-// Profil sekmesi
+// Profil sekmesi: misafir veya oturum açmış kullanıcı
 function ProfileTab({ navigation }) {
   const { session } = useAuth();
   const [signingOut, setSigningOut] = useState(false);
@@ -169,7 +172,7 @@ function ProfileTab({ navigation }) {
   );
 }
 
-// Arkadaşlarımızın mevcut alt sekmeleri
+// Mevcut uygulamanın alt sekmeleri
 function MainTabs() {
   return (
     <Tab.Navigator
@@ -180,6 +183,7 @@ function MainTabs() {
         tabBarActiveTintColor: '#FF0000',
         tabBarInactiveTintColor: '#999999',
         tabBarStyle: styles.tabBar,
+
         tabBarIcon: ({ color }) => (
           <Ionicons
             name={tabIcons[route.name]}
@@ -207,7 +211,7 @@ function MainTabs() {
   );
 }
 
-// Gelen şifre sıfırlama bağlantısının parametrelerini okur
+// Şifre kurtarma bağlantısının parametrelerini okur
 function getRecoveryParams(url) {
   try {
     const parsedUrl = new URL(url);
@@ -241,7 +245,7 @@ function getRecoveryParams(url) {
   }
 }
 
-// Uygulamanın ana navigasyonu
+// Authentication ve uygulama navigasyonu
 function AppNavigator() {
   const { session, loading } = useAuth();
 
@@ -269,8 +273,10 @@ function AppNavigator() {
 
       handledLinks.current.add(url);
 
-      setRecoveryReady(false);
-      setLinkError('');
+      if (active) {
+        setRecoveryReady(false);
+        setLinkError('');
+      }
 
       if (params.error) {
         if (active) {
@@ -314,7 +320,10 @@ function AppNavigator() {
           setRecoveryReady(true);
         }
       } catch (error) {
-        console.error('Deep linking hatası:', error.message);
+        console.error(
+          'Deep linking hatası:',
+          error.message
+        );
 
         if (active) {
           setLinkError(
@@ -324,7 +333,7 @@ function AppNavigator() {
       }
     }
 
-    // Uygulama açıkken gelen bağlantılar
+    // Uygulama açıkken gelen bağlantıyı dinle
     const subscription = Linking.addEventListener(
       'url',
       ({ url }) => {
@@ -332,7 +341,7 @@ function AppNavigator() {
       }
     );
 
-    // Uygulama bağlantıyla başlatılırsa
+    // Uygulama bağlantıyla başlatıldığında
     Linking.getInitialURL()
       .then(handleDeepLink)
       .catch((error) => {
@@ -348,7 +357,7 @@ function AppNavigator() {
     };
   }, []);
 
-  // Kurtarma bağlantısı doğrulandıktan sonra ekranı aç
+  // Kurtarma bağlantısı doğrulanınca şifre ekranını aç
   useEffect(() => {
     if (
       recoveryReady &&
@@ -363,12 +372,9 @@ function AppNavigator() {
     loading,
     navigationReady,
     navigationRef,
-    session,
   ]);
 
   function handleRecoveryComplete() {
-    // Şifre başarılı şekilde güncellendiğinde
-    // kurtarma ekranını navigasyondan kaldır.
     setRecoveryReady(false);
     setLinkError('');
     handledLinks.current.clear();
