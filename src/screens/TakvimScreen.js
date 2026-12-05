@@ -1,5 +1,6 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { useMemo, useState } from 'react';
+import NetInfo from '@react-native-community/netinfo';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
@@ -7,6 +8,8 @@ import {
   KeyboardAvoidingView,
   Modal,
   Platform,
+  Pressable,
+  RefreshControl,
   ScrollView,
   StyleSheet,
   Text,
@@ -15,10 +18,17 @@ import {
   View,
 } from 'react-native';
 import { Calendar, LocaleConfig } from 'react-native-calendars';
+import { useAuth } from '../hooks/useAuth';
 import {
+  antrenmanHareketiKaydet,
+  antrenmanHareketiSil,
+  antrenmanliGunleriGetir,
   grubaGoreHareketleriGetir,
   hareketAra,
   kasGruplariniGetir,
+  servisHatasiniTemizle,
+  sonServisHatasiGetir,
+  tarihAraliginaGoreAntrenmanlariGetir,
 } from '../services/fonksiyonlar';
 
 // Türkçe Takvim Ayarları
@@ -41,7 +51,6 @@ LocaleConfig.defaultLocale = 'tr';
 
 // --- YARDIMCI TARİH VE DOĞRULAMA FONKSİYONLARI ---
 
-// Saat dilimi kayması olmadan yerel YYYY-MM-DD üretir
 const yerelTarihFormatla = (tarih) => {
   const yil = tarih.getFullYear();
   const ay = String(tarih.getMonth() + 1).padStart(2, '0');
@@ -49,16 +58,14 @@ const yerelTarihFormatla = (tarih) => {
   return `${yil}-${ay}-${gun}`;
 };
 
-// YYYY-MM-DD string'ini UTC kayması olmadan yerel Date nesnesine çevirir
 const yerelTarihOlustur = (tarihStr) => {
   const [yil, ay, gun] = tarihStr.split('-').map(Number);
   return new Date(yil, ay - 1, gun);
 };
 
-// Seçili tarihin bulunduğu haftanın Pazartesi - Pazar aralığını döner (ay/yıl geçişlerine güvenli)
 const haftaAraligiGetir = (tarihStr) => {
   const tarih = yerelTarihOlustur(tarihStr);
-  const gun = tarih.getDay(); // 0: Pazar, 1: Pazartesi ...
+  const gun = tarih.getDay();
   const pazartesiFarki = gun === 0 ? -6 : 1 - gun;
 
   const pazartesi = new Date(
@@ -78,7 +85,6 @@ const haftaAraligiGetir = (tarihStr) => {
   };
 };
 
-// Seçili tarihin bulunduğu ayın ilk ve son gününü döner
 const ayAraligiGetir = (tarihStr) => {
   const [yil, ay] = tarihStr.split('-').map(Number);
   const baslangic = yerelTarihFormatla(new Date(yil, ay - 1, 1));
@@ -86,7 +92,17 @@ const ayAraligiGetir = (tarihStr) => {
   return { baslangic, bitis };
 };
 
-// Türkçe virgüllü ondalık desteği ('62,5' -> 62.5). Geçersizse null döner.
+// Ay başı ve sonundaki haftalık özetlerin eksiksiz hesaplanması için ±7 gün tamponlu aralık
+const ayPenceresiGetir = (yilAyStr) => {
+  const [yil, ay] = yilAyStr.split('-').map(Number);
+  const baslangic = new Date(yil, ay - 1, 1 - 7);
+  const bitis = new Date(yil, ay, 7);
+  return {
+    baslangic: yerelTarihFormatla(baslangic),
+    bitis: yerelTarihFormatla(bitis),
+  };
+};
+
 const ondalikSayiCevir = (metin) => {
   const temiz = String(metin).trim().replace(',', '.');
   if (!temiz || !/^\d+(\.\d+)?$/.test(temiz)) return null;
@@ -94,7 +110,6 @@ const ondalikSayiCevir = (metin) => {
   return Number.isFinite(sayi) ? sayi : null;
 };
 
-// Pozitif tam sayı kontrolü (tekrar için). Geçersizse null döner.
 const tamSayiCevir = (metin) => {
   const temiz = String(metin).trim();
   if (!temiz || !/^\d+$/.test(temiz)) return null;
@@ -102,7 +117,6 @@ const tamSayiCevir = (metin) => {
   return Number.isInteger(sayi) ? sayi : null;
 };
 
-// Belirli tarih aralığındaki toplam set, tekrar ve hacmi (tekrar * kg) hesaplar
 const ozetHesapla = (antrenmanlar, baslangic, bitis) => {
   const baslangicOzet = { toplamSet: 0, toplamTekrar: 0, toplamHacim: 0 };
 
@@ -136,33 +150,122 @@ const bosSetOlustur = () => ({
   agirlik: '',
 });
 
-export default function TakvimScreen() {
+export default function TakvimScreen({ navigation }) {
+  const { session, user } = useAuth();
+
   const [seciliTarih, setSeciliTarih] = useState(() =>
     yerelTarihFormatla(new Date())
   );
-  // Yapı: { '2026-11-29': [ { id, kasGrubu, hareketAdi, setler: [{ setNo, tekrar, agirlik }] } ] }
   const [antrenmanlar, setAntrenmanlar] = useState({});
-  const [ozetModu, setOzetModu] = useState('haftalik'); // 'haftalik' | 'aylik'
+  const [antrenmanliGunler, setAntrenmanliGunler] = useState([]);
+  const [ozetModu, setOzetModu] = useState('haftalik');
+
+  // Ağ ve yükleme durumları
+  const [cevrimici, setCevrimici] = useState(true);
+  const [verilerYukleniyor, setVerilerYukleniyor] = useState(false);
+  const [yenileniyor, setYenileniyor] = useState(false);
+  const [hataMesaji, setHataMesaji] = useState('');
+  const [kaydediliyor, setKaydediliyor] = useState(false);
+  const [silinenId, setSilinenId] = useState(null);
 
   // Modal ve form state'leri
   const [modalAcik, setModalAcik] = useState(false);
-  const [duzenlenenKayitId, setDuzenlenenKayitId] = useState(null);
+  const [duzenlenenHareketAdi, setDuzenlenenHareketAdi] = useState(null);
   const [kasGruplari, setKasGruplari] = useState([]);
   const [seciliGrup, setSeciliGrup] = useState(null);
   const [hareketListesi, setHareketListesi] = useState([]);
   const [aramaMetni, setAramaMetni] = useState('');
   const [seciliHareket, setSeciliHareket] = useState(null);
-  const [yukleniyor, setYukleniyor] = useState(false);
+  const [modalYukleniyor, setModalYukleniyor] = useState(false);
   const [formSetler, setFormSetler] = useState([bosSetOlustur()]);
 
+  const oncekiCevrimici = useRef(true);
+  const aktifAy = seciliTarih.slice(0, 7);
   const seciliGununHareketleri = antrenmanlar[seciliTarih] || [];
 
-  // Takvimde kayıtlı günleri yeşil noktayla işaretleme (seçili günü ezmeden)
-  const isaretliTarihler = useMemo(() => {
-    const isaretler = Object.keys(antrenmanlar).reduce((acc, tarih) => {
-      if (antrenmanlar[tarih]?.length > 0) {
-        acc[tarih] = { marked: true, dotColor: '#4ADE80' };
+  // İnternet bağlantısını anlık izle (Hafta 6)
+  useEffect(() => {
+    const abonelik = NetInfo.addEventListener((state) => {
+      const bagli = Boolean(
+        state.isConnected && state.isInternetReachable !== false
+      );
+      setCevrimici(bagli);
+    });
+
+    return () => abonelik();
+  }, []);
+
+  // Seçili ayın detaylı verilerini ve tüm ayların işaretli günlerini Supabase'den çek
+  const verileriYukle = useCallback(
+    async ({ sessiz = false } = {}) => {
+      if (!user?.id) {
+        setAntrenmanlar({});
+        setAntrenmanliGunler([]);
+        setHataMesaji('');
+        return;
       }
+
+      if (!sessiz) {
+        setVerilerYukleniyor(true);
+      }
+      setHataMesaji('');
+      servisHatasiniTemizle();
+
+      const { baslangic, bitis } = ayPenceresiGetir(aktifAy);
+
+      const [aralikVerisi, gunler] = await Promise.all([
+        tarihAraliginaGoreAntrenmanlariGetir(baslangic, bitis, user.id),
+        antrenmanliGunleriGetir(null, null, user.id),
+      ]);
+
+      const servisHatasi = sonServisHatasiGetir();
+      if (servisHatasi) {
+        setHataMesaji(servisHatasi);
+      } else {
+        setAntrenmanlar(aralikVerisi);
+        setAntrenmanliGunler(gunler);
+      }
+
+      setVerilerYukleniyor(false);
+      setYenileniyor(false);
+    },
+    [aktifAy, user?.id]
+  );
+
+  useEffect(() => {
+    if (!session || !user?.id) {
+      setAntrenmanlar({});
+      setAntrenmanliGunler([]);
+      setHataMesaji('');
+      return;
+    }
+    verileriYukle();
+  }, [session, user?.id, aktifAy, verileriYukle]);
+
+  // Çevrimdışından çevrimiçine dönüldüğünde otomatik yenile
+  useEffect(() => {
+    if (!oncekiCevrimici.current && cevrimici && session && user?.id) {
+      verileriYukle({ sessiz: true });
+    }
+    oncekiCevrimici.current = cevrimici;
+  }, [cevrimici, session, user?.id, verileriYukle]);
+
+  const yenile = () => {
+    if (!cevrimici) {
+      Alert.alert(
+        'Çevrimdışı',
+        'Verileri yenilemek için internet bağlantınızı kontrol edin.'
+      );
+      return;
+    }
+    setYenileniyor(true);
+    verileriYukle({ sessiz: true });
+  };
+
+  // Takvimde tüm kayıtlı günleri yeşil noktayla işaretle
+  const isaretliTarihler = useMemo(() => {
+    const isaretler = antrenmanliGunler.reduce((acc, tarih) => {
+      acc[tarih] = { marked: true, dotColor: '#4ADE80' };
       return acc;
     }, {});
 
@@ -173,9 +276,9 @@ export default function TakvimScreen() {
     };
 
     return isaretler;
-  }, [antrenmanlar, seciliTarih]);
+  }, [antrenmanliGunler, seciliTarih]);
 
-  // Haftalık ve Aylık Özet Hesabı (Hafta 5)
+  // Haftalık ve Aylık Özet Hesabı
   const { ozetVerisi, ozetAralikEtiketi } = useMemo(() => {
     if (ozetModu === 'haftalik') {
       const aralik = haftaAraligiGetir(seciliTarih);
@@ -198,14 +301,22 @@ export default function TakvimScreen() {
 
   const kasGruplariniYukle = async () => {
     if (kasGruplari.length > 0) return;
-    setYukleniyor(true);
+    setModalYukleniyor(true);
     const gruplar = await kasGruplariniGetir();
     setKasGruplari(gruplar);
-    setYukleniyor(false);
+    setModalYukleniyor(false);
   };
 
   const yeniKayitModaliniAc = async () => {
-    setDuzenlenenKayitId(null);
+    if (!cevrimici) {
+      Alert.alert(
+        'Bağlantı Gerekli',
+        'Yeni antrenman kaydı eklemek için internet bağlantısı gereklidir.'
+      );
+      return;
+    }
+
+    setDuzenlenenHareketAdi(null);
     setSeciliHareket(null);
     setSeciliGrup(null);
     setHareketListesi([]);
@@ -215,9 +326,16 @@ export default function TakvimScreen() {
     await kasGruplariniYukle();
   };
 
-  // Mevcut kaydı düzenleme modalında aç (Hafta 4)
   const kaydiDuzenleBaslat = async (kayit) => {
-    setDuzenlenenKayitId(kayit.id);
+    if (!cevrimici) {
+      Alert.alert(
+        'Bağlantı Gerekli',
+        'Antrenman kaydını düzenlemek için internet bağlantısı gereklidir.'
+      );
+      return;
+    }
+
+    setDuzenlenenHareketAdi(kayit.hareketAdi);
     setSeciliGrup(kayit.kasGrubu || null);
     setSeciliHareket(kayit.hareketAdi);
     setFormSetler(
@@ -234,14 +352,14 @@ export default function TakvimScreen() {
   const grupSec = async (grupAdi) => {
     setSeciliGrup(grupAdi);
     setAramaMetni('');
-    setYukleniyor(true);
+    setModalYukleniyor(true);
 
     const veri = await grubaGoreHareketleriGetir(grupAdi);
     const tumHareketler = veri.flatMap((kas) => kas.hareket_kas_etkisi || []);
     const tekilAdlar = [...new Set(tumHareketler.map((h) => h.hareket_adi))];
 
     setHareketListesi(tekilAdlar);
-    setYukleniyor(false);
+    setModalYukleniyor(false);
   };
 
   const hareketAramaYap = async (metin) => {
@@ -254,13 +372,13 @@ export default function TakvimScreen() {
     }
 
     setSeciliGrup(null);
-    setYukleniyor(true);
+    setModalYukleniyor(true);
     const sonuclar = await hareketAra(temiz);
     setHareketListesi(sonuclar.map((h) => h.hareket_adi));
-    setYukleniyor(false);
+    setModalYukleniyor(false);
   };
 
-  // --- DİNAMİK SET LİSTESİ İŞLEMLERİ (Hafta 2) ---
+  // --- DİNAMİK SET LİSTESİ İŞLEMLERİ ---
 
   const setEkle = () => {
     setFormSetler((onceki) => {
@@ -269,7 +387,6 @@ export default function TakvimScreen() {
         ...onceki,
         {
           ...bosSetOlustur(),
-          // Kolaylık: yeni set bir önceki setin değerleriyle önceden dolsun
           tekrar: sonSet?.tekrar || '',
           agirlik: sonSet?.agirlik || '',
         },
@@ -291,17 +408,42 @@ export default function TakvimScreen() {
   };
 
   const modaliKapat = () => {
+    if (kaydediliyor) return;
     setModalAcik(false);
-    setDuzenlenenKayitId(null);
+    setDuzenlenenHareketAdi(null);
     setSeciliHareket(null);
     setAramaMetni('');
   };
 
-  // --- KAYDET / GÜNCELLE / SİL ---
+  // --- SUPABASE KAYDET / GÜNCELLE / SİL ---
 
-  const hareketiKaydet = () => {
+  const hareketiKaydet = async () => {
+    if (kaydediliyor) return;
+
+    if (!cevrimici) {
+      Alert.alert(
+        'Çevrimdışı',
+        'Kayıt işlemi için internet bağlantınızı kontrol edin.'
+      );
+      return;
+    }
+
     if (!seciliHareket) {
       Alert.alert('Eksik Bilgi', 'Lütfen bir hareket seçin.');
+      return;
+    }
+
+    // Aynı günde aynı hareket zaten varsa yanlışlıkla üzerine yazmayı önle
+    const ayniGunMevcutMu = seciliGununHareketleri.some(
+      (k) =>
+        k.hareketAdi === seciliHareket &&
+        k.hareketAdi !== duzenlenenHareketAdi
+    );
+    if (ayniGunMevcutMu) {
+      Alert.alert(
+        'Hareket Zaten Kayıtlı',
+        `"${seciliHareket}" bu tarihte zaten mevcut. Setleri değiştirmek için kart üzerindeki düzenle butonunu kullanın.`
+      );
       return;
     }
 
@@ -321,10 +463,10 @@ export default function TakvimScreen() {
         return;
       }
 
-      if (agirlik === null || agirlik <= 0) {
+      if (agirlik === null || agirlik < 0) {
         Alert.alert(
           'Geçersiz Ağırlık',
-          `${setNo}. sette 0'dan büyük bir ağırlık (kg) girin. Örnek: 62,5`
+          `${setNo}. sette 0 veya daha büyük bir ağırlık (kg) girin. Örnek: 62,5`
         );
         return;
       }
@@ -332,22 +474,40 @@ export default function TakvimScreen() {
       dogrulanmisSetler.push({ setNo, tekrar, agirlik });
     }
 
-    const kayitNesnesi = {
-      id: duzenlenenKayitId || Date.now().toString(),
-      kasGrubu: seciliGrup || 'Genel',
-      hareketAdi: seciliHareket,
-      setler: dogrulanmisSetler,
-    };
+    setKaydediliyor(true);
 
-    // TODO (Hafta 3 - Supabase): antrenman_gunlugu servisi hazır olunca
-    // duzenlenenKayitId varsa UPDATE, yoksa INSERT çağrısı buraya eklenecek.
+    const sonuc = await antrenmanHareketiKaydet(
+      {
+        tarih: seciliTarih,
+        hareketAdi: seciliHareket,
+        eskiHareketAdi: duzenlenenHareketAdi,
+        setler: dogrulanmisSetler,
+      },
+      user.id
+    );
+
+    setKaydediliyor(false);
+
+    if (!sonuc.basarili || !sonuc.veri) {
+      Alert.alert(
+        'Kaydedilemedi',
+        sonuc.hata || 'Antrenman kaydedilirken bir hata oluştu.'
+      );
+      return;
+    }
+
+    const yeniKart = sonuc.veri;
+
     setAntrenmanlar((onceki) => {
       const gununKayitlari = onceki[seciliTarih] || [];
-      const guncelListe = duzenlenenKayitId
-        ? gununKayitlari.map((item) =>
-            item.id === duzenlenenKayitId ? kayitNesnesi : item
-          )
-        : [...gununKayitlari, kayitNesnesi];
+      const filtrelenmis = gununKayitlari.filter(
+        (item) =>
+          item.hareketAdi !== duzenlenenHareketAdi &&
+          item.hareketAdi !== yeniKart.hareketAdi
+      );
+      const guncelListe = [...filtrelenmis, yeniKart].sort((a, b) =>
+        a.hareketAdi.localeCompare(b.hareketAdi, 'tr')
+      );
 
       return {
         ...onceki,
@@ -355,11 +515,25 @@ export default function TakvimScreen() {
       };
     });
 
-    modaliKapat();
+    setAntrenmanliGunler((onceki) =>
+      onceki.includes(seciliTarih) ? onceki : [...onceki, seciliTarih]
+    );
+
+    setModalAcik(false);
+    setDuzenlenenHareketAdi(null);
+    setSeciliHareket(null);
+    setAramaMetni('');
   };
 
-  // Onay alarak silme ve son kayıt silinince takvim noktasını temizleme (Hafta 4 & 7)
   const hareketSilOnayli = (kayit) => {
+    if (!cevrimici) {
+      Alert.alert(
+        'Çevrimdışı',
+        'Silme işlemi için internet bağlantınızı kontrol edin.'
+      );
+      return;
+    }
+
     Alert.alert(
       'Kaydı Sil',
       `"${kayit.hareketAdi}" kaydını silmek istediğine emin misin?`,
@@ -368,16 +542,36 @@ export default function TakvimScreen() {
         {
           text: 'Sil',
           style: 'destructive',
-          onPress: () => {
-            // TODO (Hafta 3 - Supabase): antrenman_gunlugu DELETE çağrısı buraya eklenecek.
+          onPress: async () => {
+            setSilinenId(kayit.id);
+
+            const sonuc = await antrenmanHareketiSil(
+              seciliTarih,
+              kayit.hareketAdi,
+              user.id
+            );
+
+            setSilinenId(null);
+
+            if (!sonuc.basarili) {
+              Alert.alert(
+                'Silinemedi',
+                sonuc.hata || 'Kayıt silinirken bir hata oluştu.'
+              );
+              return;
+            }
+
             setAntrenmanlar((onceki) => {
               const kalanlar = (onceki[seciliTarih] || []).filter(
-                (item) => item.id !== kayit.id
+                (item) => item.hareketAdi !== kayit.hareketAdi
               );
 
               if (kalanlar.length === 0) {
                 const yeniObj = { ...onceki };
                 delete yeniObj[seciliTarih];
+                setAntrenmanliGunler((gunler) =>
+                  gunler.filter((t) => t !== seciliTarih)
+                );
                 return yeniObj;
               }
 
@@ -392,13 +586,64 @@ export default function TakvimScreen() {
     );
   };
 
+  // Misafir kullanıcı görünümü
+  if (!session || !user) {
+    return (
+      <View style={styles.guestContainer}>
+        <Ionicons name="calendar-outline" size={64} color="#999999" />
+        <Text style={styles.guestTitle}>Antrenman Günlüğü</Text>
+        <Text style={styles.guestDescription}>
+          Antrenman kayıtlarınızı oluşturmak, takip etmek ve geçmişinizi görmek
+          için giriş yapmalısınız.
+        </Text>
+        <Pressable
+          style={styles.guestButton}
+          onPress={() => navigation?.getParent()?.navigate('Login')}
+        >
+          <Text style={styles.guestButtonText}>Giriş Yap</Text>
+        </Pressable>
+      </View>
+    );
+  }
+
   return (
     <View style={styles.screen}>
+      {!cevrimici && (
+        <View style={styles.offlineBanner}>
+          <Ionicons name="cloud-offline-outline" size={16} color="#FFFFFF" />
+          <Text style={styles.offlineText}>
+            İnternet bağlantısı yok. Çevrimdışı moddasınız.
+          </Text>
+        </View>
+      )}
+
       <ScrollView
         showsVerticalScrollIndicator={false}
         contentContainerStyle={styles.scrollContent}
+        refreshControl={
+          <RefreshControl
+            refreshing={yenileniyor}
+            onRefresh={yenile}
+            tintColor="#3B82F6"
+            colors={['#3B82F6']}
+          />
+        }
       >
-        <Text style={styles.headerTitle}>Antrenman Günlüğü</Text>
+        <View style={styles.headerRow}>
+          <Text style={styles.headerTitle}>Antrenman Günlüğü</Text>
+          {verilerYukleniyor && (
+            <ActivityIndicator size="small" color="#3B82F6" />
+          )}
+        </View>
+
+        {!!hataMesaji && (
+          <View style={styles.errorBanner}>
+            <Text style={styles.errorBannerText}>{hataMesaji}</Text>
+            <TouchableOpacity onPress={() => verileriYukle()}>
+              <Text style={styles.retryText}>Tekrar Dene</Text>
+            </TouchableOpacity>
+          </View>
+        )}
 
         {/* Takvim */}
         <View style={styles.calendarContainer}>
@@ -425,7 +670,7 @@ export default function TakvimScreen() {
           />
         </View>
 
-        {/* Haftalık / Aylık Özet Kartı (Hafta 5) */}
+        {/* Haftalık / Aylık Özet Kartı */}
         <View style={styles.summarySection}>
           <View style={styles.summaryHeader}>
             <Text style={styles.summaryTitle}>
@@ -491,7 +736,7 @@ export default function TakvimScreen() {
         <View style={styles.detailHeader}>
           <Text style={styles.dateTitle}>{seciliTarih} Antrenmanı</Text>
           <TouchableOpacity
-            style={styles.addButton}
+            style={[styles.addButton, !cevrimici && styles.disabledBtn]}
             onPress={yeniKayitModaliniAc}
           >
             <Ionicons name="add" size={20} color="#FFFFFF" />
@@ -501,7 +746,12 @@ export default function TakvimScreen() {
 
         {/* Seçili Günün Hareket Listesi */}
         <View style={styles.listContainer}>
-          {seciliGununHareketleri.length === 0 ? (
+          {verilerYukleniyor && seciliGununHareketleri.length === 0 ? (
+            <View style={styles.emptyBox}>
+              <ActivityIndicator size="small" color="#3B82F6" />
+              <Text style={styles.emptyText}>Kayıtlar yükleniyor...</Text>
+            </View>
+          ) : seciliGununHareketleri.length === 0 ? (
             <View style={styles.emptyBox}>
               <Ionicons name="barbell-outline" size={32} color="#666666" />
               <Text style={styles.emptyText}>
@@ -509,49 +759,58 @@ export default function TakvimScreen() {
               </Text>
             </View>
           ) : (
-            seciliGununHareketleri.map((item) => (
-              <View key={item.id} style={styles.card}>
-                <View style={styles.cardTopRow}>
-                  <View style={styles.cardInfo}>
-                    <Text style={styles.cardGroup}>{item.kasGrubu}</Text>
-                    <Text style={styles.cardTitle}>{item.hareketAdi}</Text>
-                  </View>
-                  <View style={styles.cardActions}>
-                    <TouchableOpacity
-                      onPress={() => kaydiDuzenleBaslat(item)}
-                      style={styles.iconActionBtn}
-                    >
-                      <Ionicons
-                        name="create-outline"
-                        size={20}
-                        color="#3B82F6"
-                      />
-                    </TouchableOpacity>
-                    <TouchableOpacity
-                      onPress={() => hareketSilOnayli(item)}
-                      style={styles.iconActionBtn}
-                    >
-                      <Ionicons
-                        name="trash-outline"
-                        size={20}
-                        color="#EF4444"
-                      />
-                    </TouchableOpacity>
-                  </View>
-                </View>
-
-                <View style={styles.cardSetList}>
-                  {item.setler.map((s) => (
-                    <View key={s.setNo} style={styles.cardSetRow}>
-                      <Text style={styles.cardSetBadge}>{s.setNo}. Set</Text>
-                      <Text style={styles.cardSetDetail}>
-                        {s.tekrar} tekrar × {s.agirlik} kg
-                      </Text>
+            seciliGununHareketleri.map((item) => {
+              const siliniyor = silinenId === item.id;
+              return (
+                <View key={item.id} style={styles.card}>
+                  <View style={styles.cardTopRow}>
+                    <View style={styles.cardInfo}>
+                      <Text style={styles.cardGroup}>{item.kasGrubu}</Text>
+                      <Text style={styles.cardTitle}>{item.hareketAdi}</Text>
                     </View>
-                  ))}
+                    <View style={styles.cardActions}>
+                      <TouchableOpacity
+                        onPress={() => kaydiDuzenleBaslat(item)}
+                        style={styles.iconActionBtn}
+                        disabled={siliniyor}
+                      >
+                        <Ionicons
+                          name="create-outline"
+                          size={20}
+                          color="#3B82F6"
+                        />
+                      </TouchableOpacity>
+                      <TouchableOpacity
+                        onPress={() => hareketSilOnayli(item)}
+                        style={styles.iconActionBtn}
+                        disabled={siliniyor}
+                      >
+                        {siliniyor ? (
+                          <ActivityIndicator size="small" color="#EF4444" />
+                        ) : (
+                          <Ionicons
+                            name="trash-outline"
+                            size={20}
+                            color="#EF4444"
+                          />
+                        )}
+                      </TouchableOpacity>
+                    </View>
+                  </View>
+
+                  <View style={styles.cardSetList}>
+                    {item.setler.map((s) => (
+                      <View key={s.setNo} style={styles.cardSetRow}>
+                        <Text style={styles.cardSetBadge}>{s.setNo}. Set</Text>
+                        <Text style={styles.cardSetDetail}>
+                          {s.tekrar} tekrar × {s.agirlik} kg
+                        </Text>
+                      </View>
+                    ))}
+                  </View>
                 </View>
-              </View>
-            ))
+              );
+            })
           )}
         </View>
       </ScrollView>
@@ -570,16 +829,15 @@ export default function TakvimScreen() {
           <View style={styles.modalContent}>
             <View style={styles.modalHeader}>
               <Text style={styles.modalTitle}>
-                {duzenlenenKayitId
+                {duzenlenenHareketAdi
                   ? 'Antrenmanı Düzenle'
                   : `Hareket Ekle (${seciliTarih})`}
               </Text>
-              <TouchableOpacity onPress={modaliKapat}>
+              <TouchableOpacity onPress={modaliKapat} disabled={kaydediliyor}>
                 <Ionicons name="close" size={24} color="#FFFFFF" />
               </TouchableOpacity>
             </View>
 
-            {/* AŞAMA 1: Hareket Seçilmemişse Arama + Kas Grubu + FlatList */}
             {!seciliHareket ? (
               <View style={styles.pickerContainer}>
                 <View style={styles.searchBar}>
@@ -624,7 +882,7 @@ export default function TakvimScreen() {
                   ))}
                 </ScrollView>
 
-                {yukleniyor ? (
+                {modalYukleniyor ? (
                   <ActivityIndicator
                     size="small"
                     color="#3B82F6"
@@ -659,7 +917,6 @@ export default function TakvimScreen() {
                 )}
               </View>
             ) : (
-              /* AŞAMA 2: Hareket Seçiliyse Dinamik Set Giriş Formu */
               <ScrollView
                 showsVerticalScrollIndicator={false}
                 keyboardShouldPersistTaps="handled"
@@ -676,6 +933,7 @@ export default function TakvimScreen() {
                   <TouchableOpacity
                     style={styles.changeBtn}
                     onPress={() => setSeciliHareket(null)}
+                    disabled={kaydediliyor}
                   >
                     <Text style={styles.changeBtnText}>Değiştir</Text>
                   </TouchableOpacity>
@@ -700,6 +958,7 @@ export default function TakvimScreen() {
                       keyboardAppearance="dark"
                       placeholder="10"
                       placeholderTextColor="#666666"
+                      editable={!kaydediliyor}
                       value={setItem.tekrar}
                       onChangeText={(val) =>
                         setGuncelle(setItem.id, 'tekrar', val)
@@ -712,6 +971,7 @@ export default function TakvimScreen() {
                       keyboardAppearance="dark"
                       placeholder="62,5"
                       placeholderTextColor="#666666"
+                      editable={!kaydediliyor}
                       value={setItem.agirlik}
                       onChangeText={(val) =>
                         setGuncelle(setItem.id, 'agirlik', val)
@@ -721,29 +981,48 @@ export default function TakvimScreen() {
                     <TouchableOpacity
                       style={styles.removeSetBtn}
                       onPress={() => setSil(setItem.id)}
-                      disabled={formSetler.length <= 1}
+                      disabled={formSetler.length <= 1 || kaydediliyor}
                     >
                       <Ionicons
                         name="remove-circle-outline"
                         size={22}
-                        color={formSetler.length <= 1 ? '#444444' : '#EF4444'}
+                        color={
+                          formSetler.length <= 1 || kaydediliyor
+                            ? '#444444'
+                            : '#EF4444'
+                        }
                       />
                     </TouchableOpacity>
                   </View>
                 ))}
 
-                <TouchableOpacity style={styles.addSetBtn} onPress={setEkle}>
-                  <Ionicons name="add-circle-outline" size={20} color="#3B82F6" />
+                <TouchableOpacity
+                  style={styles.addSetBtn}
+                  onPress={setEkle}
+                  disabled={kaydediliyor}
+                >
+                  <Ionicons
+                    name="add-circle-outline"
+                    size={20}
+                    color="#3B82F6"
+                  />
                   <Text style={styles.addSetBtnText}>Set Ekle</Text>
                 </TouchableOpacity>
 
                 <TouchableOpacity
-                  style={styles.saveButton}
+                  style={[styles.saveButton, kaydediliyor && styles.disabledBtn]}
                   onPress={hareketiKaydet}
+                  disabled={kaydediliyor}
                 >
-                  <Text style={styles.saveButtonText}>
-                    {duzenlenenKayitId ? 'Değişiklikleri Kaydet' : 'Antrenmana Ekle'}
-                  </Text>
+                  {kaydediliyor ? (
+                    <ActivityIndicator color="#000000" />
+                  ) : (
+                    <Text style={styles.saveButtonText}>
+                      {duzenlenenHareketAdi
+                        ? 'Değişiklikleri Kaydet'
+                        : 'Antrenmana Ekle'}
+                    </Text>
+                  )}
                 </TouchableOpacity>
               </ScrollView>
             )}
@@ -759,16 +1038,88 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: '#000000',
   },
+  guestContainer: {
+    flex: 1,
+    backgroundColor: '#000000',
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: 24,
+    gap: 16,
+  },
+  guestTitle: {
+    color: '#FFFFFF',
+    fontSize: 26,
+    fontWeight: 'bold',
+  },
+  guestDescription: {
+    color: '#999999',
+    textAlign: 'center',
+    lineHeight: 22,
+  },
+  guestButton: {
+    backgroundColor: '#FF0000',
+    padding: 15,
+    borderRadius: 10,
+    minWidth: 180,
+    alignItems: 'center',
+  },
+  guestButtonText: {
+    color: '#FFFFFF',
+    fontWeight: 'bold',
+    fontSize: 16,
+  },
+  offlineBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    backgroundColor: '#B91C1C',
+    paddingVertical: 8,
+    paddingHorizontal: 14,
+  },
+  offlineText: {
+    color: '#FFFFFF',
+    fontSize: 13,
+    fontWeight: '600',
+  },
   scrollContent: {
     paddingTop: 16,
     paddingBottom: 32,
+  },
+  headerRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginHorizontal: 16,
+    marginBottom: 12,
   },
   headerTitle: {
     color: '#FFFFFF',
     fontSize: 24,
     fontWeight: '700',
+  },
+  errorBanner: {
     marginHorizontal: 16,
     marginBottom: 12,
+    backgroundColor: '#2A1515',
+    borderWidth: 1,
+    borderColor: '#7F1D1D',
+    borderRadius: 10,
+    padding: 12,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 10,
+  },
+  errorBannerText: {
+    color: '#FCA5A5',
+    fontSize: 13,
+    flex: 1,
+  },
+  retryText: {
+    color: '#FFFFFF',
+    fontSize: 13,
+    fontWeight: '700',
   },
   calendarContainer: {
     marginHorizontal: 16,
@@ -868,6 +1219,9 @@ const styles = StyleSheet.create({
     color: '#FFFFFF',
     fontSize: 14,
     fontWeight: '600',
+  },
+  disabledBtn: {
+    opacity: 0.55,
   },
   listContainer: {
     marginHorizontal: 16,
