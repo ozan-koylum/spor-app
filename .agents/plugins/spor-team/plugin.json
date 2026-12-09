@@ -1,0 +1,6 @@
+{
+  "name": "spor-team",
+  "displayName": "Spor App Sub-Agent Team",
+  "version": "1.0.0",
+  "description": "Strict 4-role multi-agent engineering workflow (Architect, Backend, Frontend, QA) and Orchestrator runbook for spor-app."
+}

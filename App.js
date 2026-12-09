@@ -31,6 +31,7 @@ import { supabase } from './src/services/supabase';
 import { signOut } from './src/services/auth';
 
 import AntrenmanScreen from './src/screens/AntrenmanScreen';
+import MuscleReelsScreen from './src/screens/MuscleReelsScreen';
 import ProfilScreen from './src/screens/ProfilScreen';
 import TakvimScreen from './src/screens/TakvimScreen';
 
@@ -412,6 +413,15 @@ function AppNavigator() {
           <Stack.Screen
             name="MainTabs"
             component={MainTabs}
+          />
+
+          <Stack.Screen
+            name="MuscleReels"
+            component={MuscleReelsScreen}
+            options={{
+              headerShown: false,
+              animation: 'slide_from_right',
+            }}
           />
 
           {!session && (
