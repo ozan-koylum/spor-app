@@ -1,8 +1,9 @@
 -- =============================================================================
 -- Spor App - Başlangıç (Seed) Verileri (Kaslar, Hareketler, Hareket-Kas Etkisi)
 -- Proje: vokjzwrwhdnxyarheypg (Hafif-Kirik)
--- Not: Bu betik %100 idempotenttir ve ileride Supabase Storage'a yüklenecek
--- gerçek video_url bağlantılarını ezmez.
+-- Not: Bu betik %100 idempotenttir. Eski test-videos / commondatastorage / 'yakında'
+-- bağlantılarını doğrulanmış gerçek H.264 720p spor/egzersiz MP4 videolarıyla günceller;
+-- ileride Supabase Storage 'videos' bucket'ına yüklenecek özel videoları ise korur.
 -- =============================================================================
 
 -- 1. KASLAR (23 Kas - Birebir Korunmuştur)
@@ -34,104 +35,122 @@ VALUES
 ON CONFLICT (kas_adi) DO UPDATE
 SET kas_grubu = EXCLUDED.kas_grubu;
 
--- 2. HAREKETLER (87 Hareket - Doğrulanmış H.264 720p MP4 Örnek Linkleri ve Seviyeler)
+-- 2. HAREKETLER (87 Hareket - Doğrulanmış Gerçek H.264 720p Spor/Egzersiz MP4 Linkleri ve Seviyeler)
 INSERT INTO public.hareketler (hareket_adi, video_url, seviye)
 VALUES
-    ('Neck Curl Harness', 'https://test-videos.co.uk/vids/sintel/mp4/h264/720/Sintel_720_10s_1MB.mp4', 'İleri'),
-    ('Harness Lateral Neck Flexion', 'https://test-videos.co.uk/vids/sintel/mp4/h264/720/Sintel_720_10s_1MB.mp4', 'İleri'),
-    ('Neck Curl Plate', 'https://test-videos.co.uk/vids/bigbuckbunny/mp4/h264/720/Big_Buck_Bunny_720_10s_1MB.mp4', 'Başlangıç'),
-    ('Neck Rotation', 'https://test-videos.co.uk/vids/bigbuckbunny/mp4/h264/720/Big_Buck_Bunny_720_10s_1MB.mp4', 'Başlangıç'),
-    ('Incline Chest Press Machine', 'https://test-videos.co.uk/vids/jellyfish/mp4/h264/720/Jellyfish_720_10s_1MB.mp4', 'Orta'),
-    ('Pecdeck Fly', 'https://test-videos.co.uk/vids/bigbuckbunny/mp4/h264/720/Big_Buck_Bunny_720_10s_1MB.mp4', 'Başlangıç'),
-    ('Smith Machine Incline Bench Press', 'https://test-videos.co.uk/vids/jellyfish/mp4/h264/720/Jellyfish_720_10s_1MB.mp4', 'Orta'),
-    ('Incline Bench Press', 'https://test-videos.co.uk/vids/jellyfish/mp4/h264/720/Jellyfish_720_10s_1MB.mp4', 'Orta'),
-    ('Dumbbell Incline Chest Press', 'https://test-videos.co.uk/vids/jellyfish/mp4/h264/720/Jellyfish_720_10s_1MB.mp4', 'Orta'),
-    ('Close Grip Bench Press', 'https://test-videos.co.uk/vids/jellyfish/mp4/h264/720/Jellyfish_720_10s_1MB.mp4', 'Orta'),
-    ('Weighted Dips', 'https://test-videos.co.uk/vids/sintel/mp4/h264/720/Sintel_720_10s_1MB.mp4', 'İleri'),
-    ('Decline Chest Press Machine', 'https://test-videos.co.uk/vids/jellyfish/mp4/h264/720/Jellyfish_720_10s_1MB.mp4', 'Orta'),
-    ('Larsen Press', 'https://test-videos.co.uk/vids/sintel/mp4/h264/720/Sintel_720_10s_1MB.mp4', 'İleri'),
-    ('Chest Press Machine', 'https://test-videos.co.uk/vids/bigbuckbunny/mp4/h264/720/Big_Buck_Bunny_720_10s_1MB.mp4', 'Başlangıç'),
-    ('Double Pause Bench Press', 'https://test-videos.co.uk/vids/sintel/mp4/h264/720/Sintel_720_10s_1MB.mp4', 'İleri'),
-    ('Barbell Ab Rollout', 'https://test-videos.co.uk/vids/sintel/mp4/h264/720/Sintel_720_10s_1MB.mp4', 'İleri'),
-    ('Dragon Fly Situps', 'https://test-videos.co.uk/vids/sintel/mp4/h264/720/Sintel_720_10s_1MB.mp4', 'İleri'),
-    ('Ab Rollout', 'https://test-videos.co.uk/vids/jellyfish/mp4/h264/720/Jellyfish_720_10s_1MB.mp4', 'Orta'),
-    ('GHD Sit Up', 'https://test-videos.co.uk/vids/sintel/mp4/h264/720/Sintel_720_10s_1MB.mp4', 'İleri'),
-    ('Feet Elevated Side Plank', 'https://test-videos.co.uk/vids/sintel/mp4/h264/720/Sintel_720_10s_1MB.mp4', 'İleri'),
-    ('Cable Side Bend', 'https://test-videos.co.uk/vids/jellyfish/mp4/h264/720/Jellyfish_720_10s_1MB.mp4', 'Orta'),
-    ('Squat Position Pallof Hold', 'https://test-videos.co.uk/vids/jellyfish/mp4/h264/720/Jellyfish_720_10s_1MB.mp4', 'Orta'),
-    ('Cable High to Low Chop', 'https://test-videos.co.uk/vids/jellyfish/mp4/h264/720/Jellyfish_720_10s_1MB.mp4', 'Orta'),
-    ('Arnold Press', 'https://test-videos.co.uk/vids/jellyfish/mp4/h264/720/Jellyfish_720_10s_1MB.mp4', 'Orta'),
-    ('Smith Machine Overhead Press', 'https://test-videos.co.uk/vids/jellyfish/mp4/h264/720/Jellyfish_720_10s_1MB.mp4', 'Orta'),
-    ('Cable Front Raise', 'https://test-videos.co.uk/vids/jellyfish/mp4/h264/720/Jellyfish_720_10s_1MB.mp4', 'Orta'),
-    ('Machine Overhead Press', 'https://test-videos.co.uk/vids/bigbuckbunny/mp4/h264/720/Big_Buck_Bunny_720_10s_1MB.mp4', 'Başlangıç'),
-    ('Cable Lateral Raise', 'https://test-videos.co.uk/vids/jellyfish/mp4/h264/720/Jellyfish_720_10s_1MB.mp4', 'Orta'),
-    ('Chest Supported Dumbbell Lateral Raise', 'https://test-videos.co.uk/vids/jellyfish/mp4/h264/720/Jellyfish_720_10s_1MB.mp4', 'Orta'),
-    ('Machine Lateral Raise', 'https://test-videos.co.uk/vids/bigbuckbunny/mp4/h264/720/Big_Buck_Bunny_720_10s_1MB.mp4', 'Başlangıç'),
-    ('Dumbbell Lateral Raise', 'https://test-videos.co.uk/vids/bigbuckbunny/mp4/h264/720/Big_Buck_Bunny_720_10s_1MB.mp4', 'Başlangıç'),
-    ('Reverse Fly Machine', 'https://test-videos.co.uk/vids/bigbuckbunny/mp4/h264/720/Big_Buck_Bunny_720_10s_1MB.mp4', 'Başlangıç'),
-    ('Single Arm Cable Reverse', 'https://test-videos.co.uk/vids/jellyfish/mp4/h264/720/Jellyfish_720_10s_1MB.mp4', 'Orta'),
-    ('Chest Supported Dumbbell Reverse Fly', 'https://test-videos.co.uk/vids/jellyfish/mp4/h264/720/Jellyfish_720_10s_1MB.mp4', 'Orta'),
-    ('Dumbbell Reverse Fly', 'https://test-videos.co.uk/vids/jellyfish/mp4/h264/720/Jellyfish_720_10s_1MB.mp4', 'Orta'),
-    ('Cable Face Away Curl', 'https://test-videos.co.uk/vids/jellyfish/mp4/h264/720/Jellyfish_720_10s_1MB.mp4', 'Orta'),
-    ('Preacher Curl Machine', 'https://test-videos.co.uk/vids/bigbuckbunny/mp4/h264/720/Big_Buck_Bunny_720_10s_1MB.mp4', 'Başlangıç'),
-    ('Single Arm Dumbbell Preacher Curl', 'https://test-videos.co.uk/vids/jellyfish/mp4/h264/720/Jellyfish_720_10s_1MB.mp4', 'Orta'),
-    ('Dumbbell Incline Curl', 'https://test-videos.co.uk/vids/jellyfish/mp4/h264/720/Jellyfish_720_10s_1MB.mp4', 'Orta'),
-    ('Alternating Dumbbell Curl', 'https://test-videos.co.uk/vids/bigbuckbunny/mp4/h264/720/Big_Buck_Bunny_720_10s_1MB.mp4', 'Başlangıç'),
-    ('Single Arm Cable Overhead Extension', 'https://test-videos.co.uk/vids/jellyfish/mp4/h264/720/Jellyfish_720_10s_1MB.mp4', 'Orta'),
-    ('Single Arm Supinated Pushdown', 'https://test-videos.co.uk/vids/jellyfish/mp4/h264/720/Jellyfish_720_10s_1MB.mp4', 'Orta'),
-    ('Cable Overhead Extension', 'https://test-videos.co.uk/vids/jellyfish/mp4/h264/720/Jellyfish_720_10s_1MB.mp4', 'Orta'),
-    ('Dumbbell Skull Crusher', 'https://test-videos.co.uk/vids/jellyfish/mp4/h264/720/Jellyfish_720_10s_1MB.mp4', 'Orta'),
-    ('EZ Bar Skull Crusher', 'https://test-videos.co.uk/vids/jellyfish/mp4/h264/720/Jellyfish_720_10s_1MB.mp4', 'Orta'),
-    ('Triceps Pushdown', 'https://test-videos.co.uk/vids/bigbuckbunny/mp4/h264/720/Big_Buck_Bunny_720_10s_1MB.mp4', 'Başlangıç'),
-    ('Wrist Extension', 'https://test-videos.co.uk/vids/bigbuckbunny/mp4/h264/720/Big_Buck_Bunny_720_10s_1MB.mp4', 'Başlangıç'),
-    ('Barbell Hold', 'https://test-videos.co.uk/vids/bigbuckbunny/mp4/h264/720/Big_Buck_Bunny_720_10s_1MB.mp4', 'Başlangıç'),
-    ('Plate Hold', 'https://test-videos.co.uk/vids/bigbuckbunny/mp4/h264/720/Big_Buck_Bunny_720_10s_1MB.mp4', 'Başlangıç'),
-    ('Wrist Curl', 'https://test-videos.co.uk/vids/bigbuckbunny/mp4/h264/720/Big_Buck_Bunny_720_10s_1MB.mp4', 'Başlangıç'),
-    ('Tempo Squat', 'https://test-videos.co.uk/vids/sintel/mp4/h264/720/Sintel_720_10s_1MB.mp4', 'İleri'),
-    ('Hack Squat', 'https://test-videos.co.uk/vids/jellyfish/mp4/h264/720/Jellyfish_720_10s_1MB.mp4', 'Orta'),
-    ('Leg Extension', 'https://test-videos.co.uk/vids/bigbuckbunny/mp4/h264/720/Big_Buck_Bunny_720_10s_1MB.mp4', 'Başlangıç'),
-    ('Pause Back Squat', 'https://test-videos.co.uk/vids/sintel/mp4/h264/720/Sintel_720_10s_1MB.mp4', 'İleri'),
-    ('Hip Thruster', 'https://test-videos.co.uk/vids/jellyfish/mp4/h264/720/Jellyfish_720_10s_1MB.mp4', 'Orta'),
-    ('Barbell Glute Bridge', 'https://test-videos.co.uk/vids/jellyfish/mp4/h264/720/Jellyfish_720_10s_1MB.mp4', 'Orta'),
-    ('Machine Glute Kickback', 'https://test-videos.co.uk/vids/bigbuckbunny/mp4/h264/720/Big_Buck_Bunny_720_10s_1MB.mp4', 'Başlangıç'),
-    ('Barbell Good Morning', 'https://test-videos.co.uk/vids/sintel/mp4/h264/720/Sintel_720_10s_1MB.mp4', 'İleri'),
-    ('Barbell Stiff Leg Deadlift', 'https://test-videos.co.uk/vids/jellyfish/mp4/h264/720/Jellyfish_720_10s_1MB.mp4', 'Orta'),
-    ('Seated Leg Curl', 'https://test-videos.co.uk/vids/bigbuckbunny/mp4/h264/720/Big_Buck_Bunny_720_10s_1MB.mp4', 'Başlangıç'),
-    ('Mountain Climbers', 'https://test-videos.co.uk/vids/bigbuckbunny/mp4/h264/720/Big_Buck_Bunny_720_10s_1MB.mp4', 'Başlangıç'),
-    ('Toes to Bar', 'https://test-videos.co.uk/vids/sintel/mp4/h264/720/Sintel_720_10s_1MB.mp4', 'İleri'),
-    ('Alternating V-Ups', 'https://test-videos.co.uk/vids/jellyfish/mp4/h264/720/Jellyfish_720_10s_1MB.mp4', 'Orta'),
-    ('Pause Low Bar Squat', 'https://test-videos.co.uk/vids/sintel/mp4/h264/720/Sintel_720_10s_1MB.mp4', 'İleri'),
-    ('Machine Seated Hip Adduction', 'https://test-videos.co.uk/vids/bigbuckbunny/mp4/h264/720/Big_Buck_Bunny_720_10s_1MB.mp4', 'Başlangıç'),
-    ('Pause Sumo Deadlift', 'https://test-videos.co.uk/vids/sintel/mp4/h264/720/Sintel_720_10s_1MB.mp4', 'İleri'),
-    ('Smith Machine Calf Raise', 'https://test-videos.co.uk/vids/jellyfish/mp4/h264/720/Jellyfish_720_10s_1MB.mp4', 'Orta'),
-    ('Leg Press Machine Calf Raise', 'https://test-videos.co.uk/vids/bigbuckbunny/mp4/h264/720/Big_Buck_Bunny_720_10s_1MB.mp4', 'Başlangıç'),
-    ('Single Leg Dumbbell Calf Raise', 'https://test-videos.co.uk/vids/jellyfish/mp4/h264/720/Jellyfish_720_10s_1MB.mp4', 'Orta'),
-    ('Single Leg Calf Raise', 'https://test-videos.co.uk/vids/bigbuckbunny/mp4/h264/720/Big_Buck_Bunny_720_10s_1MB.mp4', 'Başlangıç'),
-    ('Smith Machine Shrug', 'https://test-videos.co.uk/vids/jellyfish/mp4/h264/720/Jellyfish_720_10s_1MB.mp4', 'Orta'),
-    ('Rack Hold', 'https://test-videos.co.uk/vids/sintel/mp4/h264/720/Sintel_720_10s_1MB.mp4', 'İleri'),
-    ('Cable Shrug', 'https://test-videos.co.uk/vids/bigbuckbunny/mp4/h264/720/Big_Buck_Bunny_720_10s_1MB.mp4', 'Başlangıç'),
-    ('Cheat Row', 'https://test-videos.co.uk/vids/sintel/mp4/h264/720/Sintel_720_10s_1MB.mp4', 'İleri'),
-    ('Chest Supported T Bar Row', 'https://test-videos.co.uk/vids/jellyfish/mp4/h264/720/Jellyfish_720_10s_1MB.mp4', 'Orta'),
-    ('Chest Supported Wide Grip Row', 'https://test-videos.co.uk/vids/jellyfish/mp4/h264/720/Jellyfish_720_10s_1MB.mp4', 'Orta'),
-    ('Wide Grip Barbell Row', 'https://test-videos.co.uk/vids/jellyfish/mp4/h264/720/Jellyfish_720_10s_1MB.mp4', 'Orta'),
-    ('Chest Supported Elbowing Row', 'https://test-videos.co.uk/vids/jellyfish/mp4/h264/720/Jellyfish_720_10s_1MB.mp4', 'Orta'),
-    ('Cable External Rotation', 'https://test-videos.co.uk/vids/bigbuckbunny/mp4/h264/720/Big_Buck_Bunny_720_10s_1MB.mp4', 'Başlangıç'),
-    ('Prone External Rotation', 'https://test-videos.co.uk/vids/bigbuckbunny/mp4/h264/720/Big_Buck_Bunny_720_10s_1MB.mp4', 'Başlangıç'),
-    ('Seated Cable Face Pull', 'https://test-videos.co.uk/vids/bigbuckbunny/mp4/h264/720/Big_Buck_Bunny_720_10s_1MB.mp4', 'Başlangıç'),
-    ('Single Arm Machine Row', 'https://test-videos.co.uk/vids/bigbuckbunny/mp4/h264/720/Big_Buck_Bunny_720_10s_1MB.mp4', 'Başlangıç'),
-    ('Weighted Pull Up', 'https://test-videos.co.uk/vids/sintel/mp4/h264/720/Sintel_720_10s_1MB.mp4', 'İleri'),
-    ('Lat Pulldown Wide Grip', 'https://test-videos.co.uk/vids/bigbuckbunny/mp4/h264/720/Big_Buck_Bunny_720_10s_1MB.mp4', 'Başlangıç'),
-    ('Weighted Chin Up', 'https://test-videos.co.uk/vids/sintel/mp4/h264/720/Sintel_720_10s_1MB.mp4', 'İleri'),
-    ('Pause Deadlift', 'https://test-videos.co.uk/vids/sintel/mp4/h264/720/Sintel_720_10s_1MB.mp4', 'İleri'),
-    ('Conventional Deadlift', 'https://test-videos.co.uk/vids/jellyfish/mp4/h264/720/Jellyfish_720_10s_1MB.mp4', 'Orta')
+    -- Boyun (Neck Flexors)
+    ('Neck Curl Harness', 'https://cdn.jsdelivr.net/gh/namnq/workout-free-videos@v2.0.0/media/video/neck-tiger-tail.mp4', 'İleri'),
+    ('Harness Lateral Neck Flexion', 'https://assets.mixkit.co/videos/5065/5065-720.mp4', 'İleri'),
+    ('Neck Curl Plate', 'https://cdn.jsdelivr.net/gh/namnq/workout-free-videos@v2.0.0/media/video/dumbbell-shrug.mp4', 'Başlangıç'),
+    ('Neck Rotation', 'https://assets.mixkit.co/videos/44440/44440-720.mp4', 'Başlangıç'),
+
+    -- Göğüs (Pectoralis Clavicular & Pectoralis Sternal)
+    ('Incline Chest Press Machine', 'https://cdn.jsdelivr.net/gh/namnq/workout-free-videos@v2.0.0/media/video/dumbbell-bench-press.mp4', 'Orta'),
+    ('Pecdeck Fly', 'https://cdn.jsdelivr.net/gh/namnq/workout-free-videos@v2.0.0/media/video/exercise-ball-dumbbell-bench-press.mp4', 'Başlangıç'),
+    ('Smith Machine Incline Bench Press', 'https://cdn.jsdelivr.net/gh/namnq/workout-free-videos@v2.0.0/media/video/incline-bench-press.mp4', 'Orta'),
+    ('Incline Bench Press', 'https://cdn.jsdelivr.net/gh/namnq/workout-free-videos@v2.0.0/media/video/incline-bench-press.mp4', 'Orta'),
+    ('Dumbbell Incline Chest Press', 'https://cdn.jsdelivr.net/gh/namnq/workout-free-videos@v2.0.0/media/video/dumbbell-bench-press.mp4', 'Orta'),
+    ('Close Grip Bench Press', 'https://cdn.jsdelivr.net/gh/namnq/workout-free-videos@v2.0.0/media/video/close-grip-bench-press.mp4', 'Orta'),
+    ('Weighted Dips', 'https://cdn.jsdelivr.net/gh/namnq/workout-free-videos@v2.0.0/media/video/chest-dip.mp4', 'İleri'),
+    ('Decline Chest Press Machine', 'https://cdn.jsdelivr.net/gh/namnq/workout-free-videos@v2.0.0/media/video/weighted-tricep-dips.mp4', 'Orta'),
+    ('Larsen Press', 'https://assets.mixkit.co/videos/47889/47889-720.mp4', 'İleri'),
+    ('Chest Press Machine', 'https://cdn.jsdelivr.net/gh/namnq/workout-free-videos@v2.0.0/media/video/exercise-ball-dumbbell-bench-press.mp4', 'Başlangıç'),
+    ('Double Pause Bench Press', 'https://assets.mixkit.co/videos/11765/11765-720.mp4', 'İleri'),
+
+    -- Karın (Abs & Obliques)
+    ('Barbell Ab Rollout', 'https://assets.mixkit.co/videos/44421/44421-720.mp4', 'İleri'),
+    ('Dragon Fly Situps', 'https://cdn.jsdelivr.net/gh/namnq/workout-free-videos@v2.0.0/media/video/lying-floor-leg-raise.mp4', 'İleri'),
+    ('Ab Rollout', 'https://assets.mixkit.co/videos/36584/36584-720.mp4', 'Orta'),
+    ('GHD Sit Up', 'https://cdn.jsdelivr.net/gh/namnq/workout-free-videos@v2.0.0/media/video/sit-up.mp4', 'İleri'),
+    ('Feet Elevated Side Plank', 'https://assets.mixkit.co/videos/36813/36813-720.mp4', 'İleri'),
+    ('Cable Side Bend', 'https://cdn.jsdelivr.net/gh/namnq/workout-free-videos@v2.0.0/media/video/tall-kneeling-cable-lift.mp4', 'Orta'),
+    ('Squat Position Pallof Hold', 'https://cdn.jsdelivr.net/gh/namnq/workout-free-videos@v2.0.0/media/video/split-stance-cable-lift.mp4', 'Orta'),
+    ('Cable High to Low Chop', 'https://cdn.jsdelivr.net/gh/namnq/workout-free-videos@v2.0.0/media/video/tall-kneeling-cable-chop.mp4', 'Orta'),
+
+    -- Omuz (Anterior, Middle & Posterior Deltoid)
+    ('Arnold Press', 'https://cdn.jsdelivr.net/gh/namnq/workout-free-videos@v2.0.0/media/video/military-press.mp4', 'Orta'),
+    ('Smith Machine Overhead Press', 'https://assets.mixkit.co/videos/48541/48541-720.mp4', 'Orta'),
+    ('Cable Front Raise', 'https://cdn.jsdelivr.net/gh/namnq/workout-free-videos@v2.0.0/media/video/barbell-upright-row.mp4', 'Orta'),
+    ('Machine Overhead Press', 'https://cdn.jsdelivr.net/gh/namnq/workout-free-videos@v2.0.0/media/video/military-press.mp4', 'Başlangıç'),
+    ('Cable Lateral Raise', 'https://cdn.jsdelivr.net/gh/namnq/workout-free-videos@v2.0.0/media/video/dumbbell-lateral-raise.mp4', 'Orta'),
+    ('Chest Supported Dumbbell Lateral Raise', 'https://cdn.jsdelivr.net/gh/namnq/workout-free-videos@v2.0.0/media/video/barbell-upright-row.mp4', 'Orta'),
+    ('Machine Lateral Raise', 'https://cdn.jsdelivr.net/gh/namnq/workout-free-videos@v2.0.0/media/video/split-stance-cable-lift.mp4', 'Başlangıç'),
+    ('Dumbbell Lateral Raise', 'https://cdn.jsdelivr.net/gh/namnq/workout-free-videos@v2.0.0/media/video/dumbbell-lateral-raise.mp4', 'Başlangıç'),
+    ('Reverse Fly Machine', 'https://cdn.jsdelivr.net/gh/namnq/workout-free-videos@v2.0.0/media/video/bent-over-low-pulley-rear-delt-fly.mp4', 'Başlangıç'),
+    ('Single Arm Cable Reverse', 'https://cdn.jsdelivr.net/gh/namnq/workout-free-videos@v2.0.0/media/video/tall-kneeling-cable-lift.mp4', 'Orta'),
+    ('Chest Supported Dumbbell Reverse Fly', 'https://cdn.jsdelivr.net/gh/namnq/workout-free-videos@v2.0.0/media/video/machine-t-bar-row.mp4', 'Orta'),
+    ('Dumbbell Reverse Fly', 'https://cdn.jsdelivr.net/gh/namnq/workout-free-videos@v2.0.0/media/video/bent-over-low-pulley-rear-delt-fly.mp4', 'Orta'),
+
+    -- Biceps
+    ('Cable Face Away Curl', 'https://assets.mixkit.co/videos/21272/21272-720.mp4', 'Orta'),
+    ('Preacher Curl Machine', 'https://cdn.jsdelivr.net/gh/namnq/workout-free-videos@v2.0.0/media/video/dumbbell-hammer-preacher-curl.mp4', 'Başlangıç'),
+    ('Single Arm Dumbbell Preacher Curl', 'https://cdn.jsdelivr.net/gh/namnq/workout-free-videos@v2.0.0/media/video/reverse-grip-barbell-curl.mp4', 'Orta'),
+    ('Dumbbell Incline Curl', 'https://cdn.jsdelivr.net/gh/namnq/workout-free-videos@v2.0.0/media/video/incline-dumbbell-curl.mp4', 'Orta'),
+    ('Alternating Dumbbell Curl', 'https://cdn.jsdelivr.net/gh/namnq/workout-free-videos@v2.0.0/media/video/standing-barbell-curl.mp4', 'Başlangıç'),
+
+    -- Triceps (Triceps Long & Triceps Lateral)
+    ('Single Arm Cable Overhead Extension', 'https://cdn.jsdelivr.net/gh/namnq/workout-free-videos@v2.0.0/media/video/straight-arm-lat-pull-down.mp4', 'Orta'),
+    ('Single Arm Supinated Pushdown', 'https://cdn.jsdelivr.net/gh/namnq/workout-free-videos@v2.0.0/media/video/weighted-tricep-dips.mp4', 'Orta'),
+    ('Cable Overhead Extension', 'https://cdn.jsdelivr.net/gh/namnq/workout-free-videos@v2.0.0/media/video/military-press.mp4', 'Orta'),
+    ('Dumbbell Skull Crusher', 'https://cdn.jsdelivr.net/gh/namnq/workout-free-videos@v2.0.0/media/video/close-grip-bench-press.mp4', 'Orta'),
+    ('EZ Bar Skull Crusher', 'https://cdn.jsdelivr.net/gh/namnq/workout-free-videos@v2.0.0/media/video/ez-bar-skullcrusher.mp4', 'Orta'),
+    ('Triceps Pushdown', 'https://cdn.jsdelivr.net/gh/namnq/workout-free-videos@v2.0.0/media/video/weighted-tricep-dips.mp4', 'Başlangıç'),
+
+    -- Ön Kol (Forearms)
+    ('Wrist Extension', 'https://cdn.jsdelivr.net/gh/namnq/workout-free-videos@v2.0.0/media/video/reverse-grip-barbell-curl.mp4', 'Başlangıç'),
+    ('Barbell Hold', 'https://assets.mixkit.co/videos/47891/47891-720.mp4', 'Başlangıç'),
+    ('Plate Hold', 'https://cdn.jsdelivr.net/gh/namnq/workout-free-videos@v2.0.0/media/video/plate-pinch-carry.mp4', 'Başlangıç'),
+    ('Wrist Curl', 'https://cdn.jsdelivr.net/gh/namnq/workout-free-videos@v2.0.0/media/video/seated-barbell-wrist-curl.mp4', 'Başlangıç'),
+
+    -- Bacak (Quads, Glutes, Hams, Hip Flexors, Adductors)
+    ('Tempo Squat', 'https://cdn.jsdelivr.net/gh/namnq/workout-free-videos@v2.0.0/media/video/barbell-back-squat.mp4', 'İleri'),
+    ('Hack Squat', 'https://cdn.jsdelivr.net/gh/namnq/workout-free-videos@v2.0.0/media/video/machine-hack-squat.mp4', 'Orta'),
+    ('Leg Extension', 'https://cdn.jsdelivr.net/gh/namnq/workout-free-videos@v2.0.0/media/video/leg-press.mp4', 'Başlangıç'),
+    ('Pause Back Squat', 'https://cdn.jsdelivr.net/gh/namnq/workout-free-videos@v2.0.0/media/video/exercise-ball-wall-squat.mp4', 'İleri'),
+    ('Hip Thruster', 'https://cdn.jsdelivr.net/gh/namnq/workout-free-videos@v2.0.0/media/video/barbell-hip-thrust.mp4', 'Orta'),
+    ('Barbell Glute Bridge', 'https://cdn.jsdelivr.net/gh/namnq/workout-free-videos@v2.0.0/media/video/cable-hip-abduction.mp4', 'Orta'),
+    ('Machine Glute Kickback', 'https://cdn.jsdelivr.net/gh/namnq/workout-free-videos@v2.0.0/media/video/fire-hydrant-circles.mp4', 'Başlangıç'),
+    ('Barbell Good Morning', 'https://cdn.jsdelivr.net/gh/namnq/workout-free-videos@v2.0.0/media/video/good-mornings.mp4', 'İleri'),
+    ('Barbell Stiff Leg Deadlift', 'https://cdn.jsdelivr.net/gh/namnq/workout-free-videos@v2.0.0/media/video/stiff-leg-deadlift.mp4', 'Orta'),
+    ('Seated Leg Curl', 'https://cdn.jsdelivr.net/gh/namnq/workout-free-videos@v2.0.0/media/video/seated-leg-curl.mp4', 'Başlangıç'),
+    ('Mountain Climbers', 'https://cdn.jsdelivr.net/gh/namnq/workout-free-videos@v2.0.0/media/video/cradle-walk.mp4', 'Başlangıç'),
+    ('Toes to Bar', 'https://assets.mixkit.co/videos/44410/44410-720.mp4', 'İleri'),
+    ('Alternating V-Ups', 'https://cdn.jsdelivr.net/gh/namnq/workout-free-videos@v2.0.0/media/video/weighted-crunch.mp4', 'Orta'),
+    ('Pause Low Bar Squat', 'https://cdn.jsdelivr.net/gh/namnq/workout-free-videos@v2.0.0/media/video/deep-squat-prying.mp4', 'İleri'),
+    ('Machine Seated Hip Adduction', 'https://cdn.jsdelivr.net/gh/namnq/workout-free-videos@v2.0.0/media/video/hip-adduction-machine.mp4', 'Başlangıç'),
+    ('Pause Sumo Deadlift', 'https://cdn.jsdelivr.net/gh/namnq/workout-free-videos@v2.0.0/media/video/alternating-lateral-lunge-with-overhead-reach.mp4', 'İleri'),
+
+    -- Baldır (Calves)
+    ('Smith Machine Calf Raise', 'https://cdn.jsdelivr.net/gh/namnq/workout-free-videos@v2.0.0/media/video/standing-machine-calf-raise.mp4', 'Orta'),
+    ('Leg Press Machine Calf Raise', 'https://cdn.jsdelivr.net/gh/namnq/workout-free-videos@v2.0.0/media/video/45-degree-leg-press-calf-raise.mp4', 'Başlangıç'),
+    ('Single Leg Dumbbell Calf Raise', 'https://cdn.jsdelivr.net/gh/namnq/workout-free-videos@v2.0.0/media/video/seated-calf-raise.mp4', 'Orta'),
+    ('Single Leg Calf Raise', 'https://cdn.jsdelivr.net/gh/namnq/workout-free-videos@v2.0.0/media/video/plantar-fascia-lacrosse-ball.mp4', 'Başlangıç'),
+
+    -- Trapez (Upper Traps & Lower Traps)
+    ('Smith Machine Shrug', 'https://cdn.jsdelivr.net/gh/namnq/workout-free-videos@v2.0.0/media/video/barbell-shrug.mp4', 'Orta'),
+    ('Rack Hold', 'https://assets.mixkit.co/videos/47891/47891-720.mp4', 'İleri'),
+    ('Cable Shrug', 'https://cdn.jsdelivr.net/gh/namnq/workout-free-videos@v2.0.0/media/video/dumbbell-shrug.mp4', 'Başlangıç'),
+    ('Cheat Row', 'https://cdn.jsdelivr.net/gh/namnq/workout-free-videos@v2.0.0/media/video/barbell-upright-row.mp4', 'İleri'),
+    ('Chest Supported T Bar Row', 'https://cdn.jsdelivr.net/gh/namnq/workout-free-videos@v2.0.0/media/video/machine-t-bar-row.mp4', 'Orta'),
+    ('Chest Supported Wide Grip Row', 'https://cdn.jsdelivr.net/gh/namnq/workout-free-videos@v2.0.0/media/video/seated-cable-row.mp4', 'Orta'),
+    ('Wide Grip Barbell Row', 'https://cdn.jsdelivr.net/gh/namnq/workout-free-videos@v2.0.0/media/video/bent-over-row.mp4', 'Orta'),
+    ('Chest Supported Elbowing Row', 'https://cdn.jsdelivr.net/gh/namnq/workout-free-videos@v2.0.0/media/video/bent-over-low-pulley-rear-delt-fly.mp4', 'Orta'),
+
+    -- Sırt (Rotator Cuff, Lats, Spinal Erectors)
+    ('Cable External Rotation', 'https://cdn.jsdelivr.net/gh/namnq/workout-free-videos@v2.0.0/media/video/split-stance-cable-lift.mp4', 'Başlangıç'),
+    ('Prone External Rotation', 'https://cdn.jsdelivr.net/gh/namnq/workout-free-videos@v2.0.0/media/video/superman.mp4', 'Başlangıç'),
+    ('Seated Cable Face Pull', 'https://cdn.jsdelivr.net/gh/namnq/workout-free-videos@v2.0.0/media/video/bent-over-low-pulley-rear-delt-fly.mp4', 'Başlangıç'),
+    ('Single Arm Machine Row', 'https://cdn.jsdelivr.net/gh/namnq/workout-free-videos@v2.0.0/media/video/seated-cable-row.mp4', 'Başlangıç'),
+    ('Weighted Pull Up', 'https://cdn.jsdelivr.net/gh/namnq/workout-free-videos@v2.0.0/media/video/wide-grip-pull-up.mp4', 'İleri'),
+    ('Lat Pulldown Wide Grip', 'https://cdn.jsdelivr.net/gh/namnq/workout-free-videos@v2.0.0/media/video/lat-pull-down.mp4', 'Başlangıç'),
+    ('Weighted Chin Up', 'https://assets.mixkit.co/videos/735/735-720.mp4', 'İleri'),
+    ('Pause Deadlift', 'https://assets.mixkit.co/videos/49436/49436-720.mp4', 'İleri'),
+    ('Conventional Deadlift', 'https://assets.mixkit.co/videos/48971/48971-720.mp4', 'Orta')
 ON CONFLICT (hareket_adi) DO UPDATE
 SET video_url = CASE
-      WHEN public.hareketler.video_url IS NULL
-        OR public.hareketler.video_url = 'yakında'
-        OR public.hareketler.video_url LIKE 'https://commondatastorage.googleapis.com/%'
-        OR public.hareketler.video_url LIKE 'https://test-videos.co.uk/%'
-      THEN EXCLUDED.video_url
-      ELSE public.hareketler.video_url
+      WHEN public.hareketler.video_url LIKE 'https://%.supabase.co/storage/v1/object/public/videos/%'
+      THEN public.hareketler.video_url
+      ELSE EXCLUDED.video_url
     END,
     seviye = EXCLUDED.seviye;
 

@@ -354,6 +354,257 @@ export async function grubaGoreHareketleriGetir(grupAdi, secenekler = {}) {
 }
 
 /**
+ * Hareket zorluk seviyesini doğrular; beklenmeyen bir değer gelirse 'Orta' döner.
+ * @param {any} hamSeviye
+ * @returns {'Başlangıç' | 'Orta' | 'İleri'}
+ */
+function hareketSeviyesiNormalizeEt(hamSeviye) {
+  if (hamSeviye === 'Başlangıç' || hamSeviye === 'Orta' || hamSeviye === 'İleri') {
+    return hamSeviye;
+  }
+  return 'Orta';
+}
+
+/**
+ * `kasReelsHareketleriniGetir` için gelen nesne veya metin parametresini sorgu hedefine çözümler.
+ * @param {import('./contracts.js').SecilenKasBilgisi | Record<string, any> | string | null | undefined} secilenKasBilgisi
+ * @returns {{ mod: 'baldir' | 'bacak' | 'grup', dbGrupAdi: string, gorunenKasGrubu: string } | null}
+ */
+function reelsKasSorgusuCozumle(secilenKasBilgisi) {
+  if (typeof secilenKasBilgisi === 'string') {
+    const temizMetin = secilenKasBilgisi.trim();
+    if (!temizMetin) {
+      return null;
+    }
+
+    const kucukTr = temizMetin.toLocaleLowerCase('tr-TR');
+    const kucukEn = temizMetin.toLowerCase();
+
+    if (kucukTr === 'baldır' || kucukEn === 'calves') {
+      return {
+        mod: 'baldir',
+        dbGrupAdi: 'Bacak',
+        gorunenKasGrubu: 'Baldır',
+      };
+    }
+
+    if (kucukTr === 'bacak') {
+      return {
+        mod: 'bacak',
+        dbGrupAdi: 'Bacak',
+        gorunenKasGrubu: 'Bacak',
+      };
+    }
+
+    return {
+      mod: 'grup',
+      dbGrupAdi: temizMetin,
+      gorunenKasGrubu: temizMetin,
+    };
+  }
+
+  if (!secilenKasBilgisi || typeof secilenKasBilgisi !== 'object' || Array.isArray(secilenKasBilgisi)) {
+    return null;
+  }
+
+  /** @type {Record<string, any>} */
+  const aday = secilenKasBilgisi;
+  const hamMuscleId = String(aday.muscleId ?? aday.id ?? '').trim();
+  const hamMuscleName = String(aday.muscleName ?? aday.name ?? '').trim();
+  const hamMuscleGroup = String(aday.muscleGroup ?? aday.group ?? '').trim();
+  const hamDbGroup = String(aday.dbGroup ?? '').trim();
+
+  if (
+    hamMuscleId.toLowerCase() === 'calves' ||
+    hamMuscleName.toLowerCase() === 'calves' ||
+    hamMuscleGroup.toLocaleLowerCase('tr-TR') === 'baldır' ||
+    hamMuscleGroup.toLowerCase() === 'calves' ||
+    hamDbGroup.toLocaleLowerCase('tr-TR') === 'baldır'
+  ) {
+    return {
+      mod: 'baldir',
+      dbGrupAdi: 'Bacak',
+      gorunenKasGrubu: 'Baldır',
+    };
+  }
+
+  if (
+    hamMuscleGroup.toLocaleLowerCase('tr-TR') === 'bacak' ||
+    (!hamMuscleGroup && hamDbGroup.toLocaleLowerCase('tr-TR') === 'bacak')
+  ) {
+    return {
+      mod: 'bacak',
+      dbGrupAdi: 'Bacak',
+      gorunenKasGrubu: 'Bacak',
+    };
+  }
+
+  const sorguGrubu = hamDbGroup || hamMuscleGroup;
+  if (!sorguGrubu) {
+    return null;
+  }
+
+  return {
+    mod: 'grup',
+    dbGrupAdi: sorguGrubu,
+    gorunenKasGrubu: hamMuscleGroup || hamDbGroup,
+  };
+}
+
+/**
+ * Seçilen kas veya Türkçe ana kas grubu için Reels video akışı hareketlerini getirir.
+ *
+ * Kurallar:
+ * 1. `muscleId === 'Calves'` veya `muscleGroup === 'Baldır'` ise yalnızca `kas_adi = 'Calves'` kayıtlarını getirir.
+ * 2. `muscleGroup === 'Bacak'` (ve `muscleId !== 'Calves'`) ise `kas_grubu = 'Bacak'` içinden `Calves` HARİÇ tüm alt kasları getirir.
+ * 3. Diğer tüm gruplarda `kas_grubu = (dbGroup || muscleGroup)` altındaki tüm alt kasları getirir.
+ * 4. Hem birincil (`>= 51`) hem ikincil (`< 51`) hareketler dahildir.
+ * 5. Aynı `hareket_adi` birden fazla alt kasta geçiyorsa tekilleştirilir ve `MAX(etki_seviyesi)` alınır.
+ * 6. Sonuç `etki_seviyesi DESC`, eşitlikte `hareket_adi ASC ('tr-TR')` sıralıdır.
+ * 7. Misafir modunda (`anon`) tam çalışır; hata oluşursa `okumaHatasiYonet` üzerinden Türkçe hata kaydeder.
+ *
+ * @param {import('./contracts.js').SecilenKasBilgisi | string} secilenKasBilgisi
+ * @param {import('./contracts.js').ServisOkumaSecenekleri} [secenekler]
+ * @returns {Promise<import('./contracts.js').ReelsHareketKaydi[]>}
+ */
+export async function kasReelsHareketleriniGetir(secilenKasBilgisi, secenekler = {}) {
+  servisHatasiniTemizle();
+
+  const hedef = reelsKasSorgusuCozumle(secilenKasBilgisi);
+  if (!hedef) {
+    return [];
+  }
+
+  try {
+    let sorgu = supabase
+      .from('kaslar')
+      .select(
+        'kas_adi, kas_grubu, hareket_kas_etkisi!inner(hareket_adi, kas_adi, etki_seviyesi, hareketler!inner(hareket_adi, video_url, seviye))'
+      );
+
+    if (hedef.mod === 'baldir') {
+      sorgu = sorgu.eq('kas_adi', 'Calves');
+    } else if (hedef.mod === 'bacak') {
+      sorgu = sorgu.eq('kas_grubu', 'Bacak').neq('kas_adi', 'Calves');
+    } else {
+      sorgu = sorgu.eq('kas_grubu', hedef.dbGrupAdi);
+    }
+
+    const { data, error } = await sorgu;
+
+    if (error) {
+      return okumaHatasiYonet(error, [], secenekler);
+    }
+
+    const filtrelenmisKaslar = (data || []).filter((kas) => {
+      if (hedef.mod === 'baldir') {
+        return kas.kas_adi === 'Calves';
+      }
+      if (hedef.mod === 'bacak') {
+        return kas.kas_adi !== 'Calves';
+      }
+      return true;
+    });
+
+    /**
+     * @type {Map<string, {
+     *   hareket_adi: string,
+     *   ham_video_url: string,
+     *   seviye: 'Başlangıç' | 'Orta' | 'İleri',
+     *   altKasHaritasi: Map<string, number>
+     * }>}
+     */
+    const hareketHaritasi = new Map();
+
+    for (const kas of filtrelenmisKaslar) {
+      const altKasAdi = typeof kas.kas_adi === 'string' ? kas.kas_adi.trim() : '';
+      const etkiler = Array.isArray(kas.hareket_kas_etkisi) ? kas.hareket_kas_etkisi : [];
+
+      for (const etkiKaydi of etkiler) {
+        const hareketBilgisi = Array.isArray(etkiKaydi?.hareketler)
+          ? etkiKaydi.hareketler[0]
+          : etkiKaydi?.hareketler;
+        const hareketAdi = String(
+          etkiKaydi?.hareket_adi || hareketBilgisi?.hareket_adi || ''
+        ).trim();
+        const cozulmusKasAdi = String(etkiKaydi?.kas_adi || altKasAdi || '').trim();
+        const etkiPuani = Number(etkiKaydi?.etki_seviyesi || 0);
+
+        if (!hareketAdi || !cozulmusKasAdi || !Number.isFinite(etkiPuani) || etkiPuani <= 0) {
+          continue;
+        }
+
+        let biriken = hareketHaritasi.get(hareketAdi);
+        if (!biriken) {
+          biriken = {
+            hareket_adi: hareketAdi,
+            ham_video_url: String(hareketBilgisi?.video_url || ''),
+            seviye: hareketSeviyesiNormalizeEt(hareketBilgisi?.seviye),
+            altKasHaritasi: new Map(),
+          };
+          hareketHaritasi.set(hareketAdi, biriken);
+        } else {
+          if (!biriken.ham_video_url && hareketBilgisi?.video_url) {
+            biriken.ham_video_url = String(hareketBilgisi.video_url);
+          }
+        }
+
+        const mevcutAltKasEtki = biriken.altKasHaritasi.get(cozulmusKasAdi) || 0;
+        if (etkiPuani > mevcutAltKasEtki) {
+          biriken.altKasHaritasi.set(cozulmusKasAdi, etkiPuani);
+        }
+      }
+    }
+
+    /** @type {import('./contracts.js').ReelsHareketKaydi[]} */
+    const sonucListesi = [];
+
+    for (const biriken of hareketHaritasi.values()) {
+      const etkilenenKaslar = Array.from(biriken.altKasHaritasi.entries())
+        .map(([kas_adi, etki_seviyesi]) => ({
+          kas_adi,
+          etki_seviyesi,
+        }))
+        .sort((a, b) => {
+          if (b.etki_seviyesi !== a.etki_seviyesi) {
+            return b.etki_seviyesi - a.etki_seviyesi;
+          }
+          return a.kas_adi.localeCompare(b.kas_adi, 'tr-TR');
+        });
+
+      if (etkilenenKaslar.length === 0) {
+        continue;
+      }
+
+      const maxEtki = etkilenenKaslar[0].etki_seviyesi;
+      const birincilAltKas = etkilenenKaslar[0].kas_adi;
+
+      sonucListesi.push({
+        hareket_adi: biriken.hareket_adi,
+        video_url: storageVideoUrlGetir(biriken.ham_video_url),
+        seviye: biriken.seviye,
+        etki_seviyesi: maxEtki,
+        birincil_mi: maxEtki >= 51,
+        kas_grubu: hedef.gorunenKasGrubu,
+        birincil_alt_kas: birincilAltKas,
+        etkilenen_kaslar: etkilenenKaslar,
+      });
+    }
+
+    sonucListesi.sort((a, b) => {
+      if (b.etki_seviyesi !== a.etki_seviyesi) {
+        return b.etki_seviyesi - a.etki_seviyesi;
+      }
+      return a.hareket_adi.localeCompare(b.hareket_adi, 'tr-TR');
+    });
+
+    return sonucListesi;
+  } catch (error) {
+    return okumaHatasiYonet(error, [], secenekler);
+  }
+}
+
+/**
  * Anatomi ekranında seçilen kası çalıştıran hareketleri etki seviyesine göre azalan sırada getirir.
  * @param {string} secilenKas
  * @param {{ hataFirlat?: boolean, sadeceBirincil?: boolean }} [secenekler]

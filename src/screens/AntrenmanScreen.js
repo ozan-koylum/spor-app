@@ -1,10 +1,9 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useIsFocused } from '@react-navigation/native';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
-  FlatList,
   Keyboard,
-  Modal,
   Pressable,
   StyleSheet,
   Text,
@@ -16,14 +15,7 @@ import AnimatedIconButton from '../components/AnimatedIconButton';
 import BodyMap from '../components/anatomy/BodyMap';
 import { buildMusclesData } from '../components/anatomy/musclesData';
 import GenderSelector from '../components/GenderSelector';
-import {
-  grubaGoreHareketleriGetir,
-  kasaGoreHareketleriGetir,
-  servisHatasiniTemizle,
-  sonServisHatasiGetir,
-  storageVideoUrlGetir,
-  tumKaslariGetir,
-} from '../services/fonksiyonlar';
+import { tumKaslariGetir } from '../services/contracts';
 
 function turkceNormalize(metin) {
   return String(metin || '')
@@ -36,33 +28,49 @@ function turkceNormalize(metin) {
     .replace(/ç/g, 'c');
 }
 
-function seviyeRozetStili(seviye) {
-  if (seviye === 'Başlangıç') {
-    return { backgroundColor: 'rgba(34, 197, 94, 0.18)', color: '#4ADE80' };
-  }
-  if (seviye === 'İleri') {
-    return { backgroundColor: 'rgba(239, 68, 68, 0.2)', color: '#F87171' };
-  }
-  return { backgroundColor: 'rgba(245, 158, 11, 0.2)', color: '#FBBF24' };
-}
-
 export default function AntrenmanScreen({ navigation }) {
+  const isFocused = useIsFocused();
+
   const [searchText, setSearchText] = useState('');
   const [gender, setGender] = useState('male');
-  const [bodyView, setBodyView] = useState('front');
+  const [bodyView, setBodyView] = useState(
+    /** @type {'front' | 'back'} */ ('front')
+  );
 
   // Supabase `kaslar` tablosundan çekilen canlı kas verileri
-  const [dbMuscles, setDbMuscles] = useState([]);
+  const [dbMuscles, setDbMuscles] = useState(
+    /** @type {import('../services/contracts').KasKaydi[]} */ ([])
+  );
   const [musclesLoading, setMusclesLoading] = useState(true);
 
-  // Seçilen kas bilgisi ({ id, name, group, dbGroup, view })
-  const [selectedMuscle, setSelectedMuscle] = useState(null);
+  // Son seçilen kas bilgisi ({ id, name, group, dbGroup, view })
+  const [selectedMuscle, setSelectedMuscle] = useState(
+    /** @type {import('../components/anatomy/musclesData').MuscleItem | null} */ (
+      null
+    )
+  );
 
-  // Egzersiz listesi modal state'i (Supabase `hareketler` & `hareket_kas_etkisi` verisi)
-  const [exercisesModalVisible, setExercisesModalVisible] = useState(false);
-  const [exercises, setExercises] = useState([]);
-  const [exercisesLoading, setExercisesLoading] = useState(false);
-  const [exercisesError, setExercisesError] = useState('');
+  // Hızlı çift tıklamada iki kez MuscleReels açılmasını önleyen kısa geçiş kilidi
+  const isNavigatingRef = useRef(false);
+  /** @type {import('react').MutableRefObject<ReturnType<typeof setTimeout> | null>} */
+  const navUnlockTimerRef = useRef(null);
+
+  // Ekran odağı değiştiğinde (Reels'ten geri dönüldüğünde) kilidi derhal serbest bırak
+  useEffect(() => {
+    isNavigatingRef.current = false;
+    if (navUnlockTimerRef.current) {
+      clearTimeout(navUnlockTimerRef.current);
+      navUnlockTimerRef.current = null;
+    }
+  }, [isFocused]);
+
+  useEffect(() => {
+    return () => {
+      if (navUnlockTimerRef.current) {
+        clearTimeout(navUnlockTimerRef.current);
+      }
+    };
+  }, []);
 
   // Uygulama açıldığında 23 kas verisini Supabase `kaslar` tablosundan çek
   useEffect(() => {
@@ -138,9 +146,46 @@ export default function AntrenmanScreen({ navigation }) {
     );
   }, [searchText, searchableGroups]);
 
-  const handleSelectMuscle = useCallback((muscle) => {
-    setSelectedMuscle(muscle);
-  }, []);
+  // Seçilen kas için doğrudan tam ekran MuscleReels akışına yönlendir
+  const openMuscleReels = useCallback(
+    (muscle) => {
+      if (!muscle || isNavigatingRef.current) {
+        return;
+      }
+
+      isNavigatingRef.current = true;
+      if (navUnlockTimerRef.current) {
+        clearTimeout(navUnlockTimerRef.current);
+      }
+      navUnlockTimerRef.current = setTimeout(() => {
+        isNavigatingRef.current = false;
+        navUnlockTimerRef.current = null;
+      }, 450);
+
+      const payload = {
+        muscleId: muscle.id,
+        muscleName: muscle.name,
+        muscleGroup: muscle.group,
+        dbGroup: muscle.dbGroup,
+      };
+
+      const parentNavigation = navigation?.getParent?.();
+      if (parentNavigation?.navigate) {
+        parentNavigation.navigate('MuscleReels', payload);
+      } else {
+        navigation?.navigate?.('MuscleReels', payload);
+      }
+    },
+    [navigation]
+  );
+
+  const handleSelectMuscle = useCallback(
+    (muscle) => {
+      setSelectedMuscle(muscle);
+      openMuscleReels(muscle);
+    },
+    [openMuscleReels]
+  );
 
   const handleSelectSearchResult = useCallback(
     (item) => {
@@ -152,108 +197,11 @@ export default function AntrenmanScreen({ navigation }) {
       if (!item.views.includes(bodyView)) {
         setBodyView(item.preferredView);
       }
+
+      openMuscleReels(item.sampleMuscle);
     },
-    [bodyView]
+    [bodyView, openMuscleReels]
   );
-
-  // Seçilen kas grubu için Supabase'ten egzersizleri çek
-  const egzersizleriYukle = useCallback(async (muscle) => {
-    if (!muscle) return;
-
-    setExercisesLoading(true);
-    setExercisesError('');
-    servisHatasiniTemizle();
-
-    try {
-      let normalizeListe = [];
-
-      if (muscle.id === 'Calves') {
-        // Baldır için yalnızca Calves alt kasının egzersizlerini getir
-        const satirlar = await kasaGoreHareketleriGetir('Calves');
-        normalizeListe = (satirlar || []).map((satir) => ({
-          hareket_adi: satir.hareket_adi,
-          seviye: satir.hareketler?.seviye || 'Orta',
-          video_url: storageVideoUrlGetir(satir.hareketler?.video_url || ''),
-          etki_seviyesi: satir.etki_seviyesi || 0,
-        }));
-      } else {
-        // Diğer ana kas grupları için Supabase'ten birincil hareketleri getir
-        const kasKayitlari = await grubaGoreHareketleriGetir(muscle.dbGroup);
-        const filtrelenmisKaslar =
-          muscle.group === 'Bacak'
-            ? (kasKayitlari || []).filter((k) => k.kas_adi !== 'Calves')
-            : kasKayitlari || [];
-
-        const hareketHaritasi = new Map();
-
-        filtrelenmisKaslar.forEach((kas) => {
-          (kas.hareket_kas_etkisi || []).forEach((etki) => {
-            const ad = etki.hareket_adi;
-            if (!ad) return;
-
-            const mevcut = hareketHaritasi.get(ad);
-            const seviyePuan = etki.etki_seviyesi || 0;
-
-            if (!mevcut || seviyePuan > mevcut.etki_seviyesi) {
-              hareketHaritasi.set(ad, {
-                hareket_adi: ad,
-                seviye: etki.hareketler?.seviye || 'Orta',
-                video_url: storageVideoUrlGetir(etki.hareketler?.video_url || ''),
-                etki_seviyesi: seviyePuan,
-              });
-            }
-          });
-        });
-
-        normalizeListe = Array.from(hareketHaritasi.values()).sort(
-          (a, b) => b.etki_seviyesi - a.etki_seviyesi
-        );
-      }
-
-      const servisHatasi = sonServisHatasiGetir();
-      if (servisHatasi && normalizeListe.length === 0) {
-        setExercisesError(servisHatasi);
-      }
-
-      setExercises(normalizeListe);
-    } catch {
-      setExercisesError('Egzersizler yüklenirken beklenmeyen bir hata oluştu.');
-      setExercises([]);
-    } finally {
-      setExercisesLoading(false);
-    }
-  }, []);
-
-  // "Egzersizleri Gör" butonu: Videos ekranı ekliyse yönlendir, değilse dahili modalı aç
-  const handleOpenExercises = useCallback(() => {
-    if (!selectedMuscle) return;
-
-    const currentRoutes = navigation?.getState?.()?.routeNames || [];
-    const parentRoutes = navigation?.getParent?.()?.getState?.()?.routeNames || [];
-
-    if (currentRoutes.includes('Videos')) {
-      navigation.navigate('Videos', {
-        muscleId: selectedMuscle.id,
-        muscleName: selectedMuscle.name,
-        muscleGroup: selectedMuscle.group,
-        dbGroup: selectedMuscle.dbGroup,
-      });
-      return;
-    }
-
-    if (parentRoutes.includes('Videos')) {
-      navigation.getParent().navigate('Videos', {
-        muscleId: selectedMuscle.id,
-        muscleName: selectedMuscle.name,
-        muscleGroup: selectedMuscle.group,
-        dbGroup: selectedMuscle.dbGroup,
-      });
-      return;
-    }
-
-    setExercisesModalVisible(true);
-    egzersizleriYukle(selectedMuscle);
-  }, [navigation, selectedMuscle, egzersizleriYukle]);
 
   return (
     <View style={styles.screen}>
@@ -366,139 +314,41 @@ export default function AntrenmanScreen({ navigation }) {
         />
       </View>
 
-      {/* Alt Bilgi Paneli: Kullanıcı Yalnızca Türkçe Ana Kas Grubunu Görür */}
+      {/* Alt Durum / İpucu Çubuğu ("Egzersizleri Gör" ara butonu kaldırıldı) */}
       <View style={styles.bottomBar}>
-        <View style={styles.selectionInfo}>
-          <Text style={styles.selectionLabel}>Seçilen Kas</Text>
-          <Text style={styles.selectionValue}>
-            {selectedMuscle ? selectedMuscle.group : 'Bir kas seçin'}
-          </Text>
-        </View>
-
         {selectedMuscle ? (
-          <View style={styles.bottomActions}>
+          <>
+            <View style={styles.selectionInfo}>
+              <Text style={styles.selectionLabel}>Son Seçilen Kas</Text>
+              <Text style={styles.selectionValue}>{selectedMuscle.group}</Text>
+              <Text style={styles.helperSubtext}>
+                Tekrar izlemek için kasa dokunun
+              </Text>
+            </View>
+
             <Pressable
               accessibilityRole="button"
               accessibilityLabel="Seçimi temizle"
               onPress={() => setSelectedMuscle(null)}
-              style={styles.clearSelectionButton}
+              style={({ pressed }) => [
+                styles.clearSelectionButton,
+                pressed && styles.clearSelectionButtonPressed,
+              ]}
             >
               <Ionicons name="close" size={20} color="#CCCCCC" />
             </Pressable>
-
-            <Pressable
-              accessibilityRole="button"
-              onPress={handleOpenExercises}
-              style={({ pressed }) => [
-                styles.exercisesButton,
-                pressed && styles.exercisesButtonPressed,
-              ]}
-            >
-              <Text style={styles.exercisesButtonText}>Egzersizleri Gör</Text>
-              <Ionicons name="chevron-forward" size={18} color="#FFFFFF" />
-            </Pressable>
-          </View>
+          </>
         ) : (
-          <Text style={styles.hintText}>Dokunarak seç</Text>
+          <View style={styles.promptRow}>
+            <View style={styles.promptIconBadge}>
+              <Ionicons name="play" size={14} color="#FF0000" />
+            </View>
+            <Text style={styles.promptText}>
+              Reels videoları için haritadan bir kasa dokunun
+            </Text>
+          </View>
         )}
       </View>
-
-      {/* Supabase'ten Çekilen Kas Egzersizleri Modalı */}
-      <Modal
-        animationType="slide"
-        transparent
-        visible={exercisesModalVisible}
-        onRequestClose={() => setExercisesModalVisible(false)}
-      >
-        <View style={styles.modalOverlay}>
-          <View style={styles.modalCard}>
-            <View style={styles.modalHeader}>
-              <View>
-                <Text style={styles.modalTitle}>
-                  {selectedMuscle ? `${selectedMuscle.group} Egzersizleri` : 'Egzersizler'}
-                </Text>
-                <Text style={styles.modalSubtitle}>
-                  Supabase veritabanından canlı liste
-                </Text>
-              </View>
-
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel="Kapat"
-                onPress={() => setExercisesModalVisible(false)}
-                style={styles.modalCloseButton}
-              >
-                <Ionicons name="close" size={24} color="#FFFFFF" />
-              </Pressable>
-            </View>
-
-            {exercisesLoading ? (
-              <View style={styles.modalStateContainer}>
-                <ActivityIndicator size="large" color="#FF0000" />
-                <Text style={styles.modalStateText}>Egzersizler yükleniyor...</Text>
-              </View>
-            ) : exercisesError ? (
-              <View style={styles.modalStateContainer}>
-                <Ionicons name="alert-circle-outline" size={40} color="#FF5555" />
-                <Text style={styles.modalErrorText}>{exercisesError}</Text>
-                <Pressable
-                  accessibilityRole="button"
-                  onPress={() => egzersizleriYukle(selectedMuscle)}
-                  style={styles.retryButton}
-                >
-                  <Text style={styles.retryButtonText}>Tekrar Dene</Text>
-                </Pressable>
-              </View>
-            ) : exercises.length === 0 ? (
-              <View style={styles.modalStateContainer}>
-                <Ionicons name="barbell-outline" size={40} color="#666666" />
-                <Text style={styles.modalStateText}>
-                  Bu kas grubu için kayıtlı egzersiz bulunamadı.
-                </Text>
-              </View>
-            ) : (
-              <FlatList
-                data={exercises}
-                keyExtractor={(item) => item.hareket_adi}
-                contentContainerStyle={styles.exerciseList}
-                showsVerticalScrollIndicator={false}
-                renderItem={({ item }) => {
-                  const rozet = seviyeRozetStili(item.seviye);
-                  return (
-                    <View style={styles.exerciseRow}>
-                      <View style={styles.exerciseInfo}>
-                        <Text style={styles.exerciseName}>{item.hareket_adi}</Text>
-                        <View style={styles.exerciseMetaRow}>
-                          <View
-                            style={[
-                              styles.levelBadge,
-                              { backgroundColor: rozet.backgroundColor },
-                            ]}
-                          >
-                            <Text style={[styles.levelBadgeText, { color: rozet.color }]}>
-                              {item.seviye}
-                            </Text>
-                          </View>
-                          {item.etki_seviyesi > 0 && (
-                            <Text style={styles.impactText}>
-                              Etki: %{item.etki_seviyesi}
-                            </Text>
-                          )}
-                        </View>
-                      </View>
-                      <Ionicons
-                        name="play-circle-outline"
-                        size={28}
-                        color="#FF0000"
-                      />
-                    </View>
-                  );
-                }}
-              />
-            )}
-          </View>
-        </View>
-      </Modal>
     </View>
   );
 }
@@ -627,22 +477,18 @@ const styles = StyleSheet.create({
   },
   selectionLabel: {
     color: '#999999',
-    fontSize: 12,
-    marginBottom: 2,
+    fontSize: 11,
+    marginBottom: 1,
   },
   selectionValue: {
     color: '#FFFFFF',
     fontSize: 18,
     fontWeight: '700',
   },
-  hintText: {
-    color: '#777777',
-    fontSize: 13,
-  },
-  bottomActions: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
+  helperSubtext: {
+    color: '#888888',
+    fontSize: 12,
+    marginTop: 2,
   },
   clearSelectionButton: {
     width: 38,
@@ -652,136 +498,29 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  exercisesButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    backgroundColor: '#FF0000',
-    paddingVertical: 10,
-    paddingHorizontal: 14,
-    borderRadius: 10,
+  clearSelectionButtonPressed: {
+    opacity: 0.8,
   },
-  exercisesButtonPressed: {
-    opacity: 0.85,
-  },
-  exercisesButtonText: {
-    color: '#FFFFFF',
-    fontSize: 14,
-    fontWeight: '700',
-  },
-  modalOverlay: {
+  promptRow: {
     flex: 1,
-    backgroundColor: 'rgba(0, 0, 0, 0.72)',
-    justifyContent: 'flex-end',
-  },
-  modalCard: {
-    backgroundColor: '#141414',
-    borderTopLeftRadius: 20,
-    borderTopRightRadius: 20,
-    borderTopWidth: 1,
-    borderColor: '#2A2A2A',
-    maxHeight: '75%',
-    minHeight: 280,
-    paddingTop: 16,
-    paddingHorizontal: 16,
-    paddingBottom: 24,
-  },
-  modalHeader: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
-    marginBottom: 14,
-    paddingBottom: 12,
-    borderBottomWidth: 1,
-    borderBottomColor: '#262626',
-  },
-  modalTitle: {
-    color: '#FFFFFF',
-    fontSize: 20,
-    fontWeight: '700',
-  },
-  modalSubtitle: {
-    color: '#888888',
-    fontSize: 12,
-    marginTop: 2,
-  },
-  modalCloseButton: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    backgroundColor: '#242424',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  modalStateContainer: {
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingVertical: 40,
-    gap: 12,
-  },
-  modalStateText: {
-    color: '#AAAAAA',
-    fontSize: 14,
-    textAlign: 'center',
-  },
-  modalErrorText: {
-    color: '#FF6666',
-    fontSize: 14,
-    textAlign: 'center',
-    paddingHorizontal: 16,
-  },
-  retryButton: {
-    backgroundColor: '#FF0000',
-    paddingVertical: 10,
-    paddingHorizontal: 18,
-    borderRadius: 10,
-    marginTop: 4,
-  },
-  retryButtonText: {
-    color: '#FFFFFF',
-    fontWeight: '700',
-    fontSize: 14,
-  },
-  exerciseList: {
     gap: 10,
-    paddingBottom: 8,
   },
-  exerciseRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    backgroundColor: '#1E1E1E',
-    borderRadius: 12,
-    padding: 14,
+  promptIconBadge: {
+    width: 30,
+    height: 30,
+    borderRadius: 15,
+    backgroundColor: 'rgba(255, 0, 0, 0.14)',
     borderWidth: 1,
-    borderColor: '#2C2C2C',
-  },
-  exerciseInfo: {
-    flex: 1,
-    paddingRight: 12,
-  },
-  exerciseName: {
-    color: '#FFFFFF',
-    fontSize: 15,
-    fontWeight: '600',
-    marginBottom: 6,
-  },
-  exerciseMetaRow: {
-    flexDirection: 'row',
+    borderColor: 'rgba(255, 0, 0, 0.28)',
     alignItems: 'center',
-    gap: 10,
+    justifyContent: 'center',
   },
-  levelBadge: {
-    paddingVertical: 3,
-    paddingHorizontal: 8,
-    borderRadius: 6,
-  },
-  levelBadgeText: {
-    fontSize: 12,
-    fontWeight: '600',
-  },
-  impactText: {
-    color: '#9CA3AF',
-    fontSize: 12,
+  promptText: {
+    flex: 1,
+    color: '#D1D5DB',
+    fontSize: 14,
+    fontWeight: '500',
   },
 });
