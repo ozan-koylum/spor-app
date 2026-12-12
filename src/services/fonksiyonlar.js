@@ -368,7 +368,7 @@ function hareketSeviyesiNormalizeEt(hamSeviye) {
 /**
  * `kasReelsHareketleriniGetir` için gelen nesne veya metin parametresini sorgu hedefine çözümler.
  * @param {import('./contracts.js').SecilenKasBilgisi | Record<string, any> | string | null | undefined} secilenKasBilgisi
- * @returns {{ mod: 'baldir' | 'bacak' | 'grup', dbGrupAdi: string, gorunenKasGrubu: string } | null}
+ * @returns {{ mod: 'baldir' | 'kalca' | 'bacak' | 'grup', dbGrupAdi: string, gorunenKasGrubu: string } | null}
  */
 function reelsKasSorgusuCozumle(secilenKasBilgisi) {
   if (typeof secilenKasBilgisi === 'string') {
@@ -385,6 +385,14 @@ function reelsKasSorgusuCozumle(secilenKasBilgisi) {
         mod: 'baldir',
         dbGrupAdi: 'Bacak',
         gorunenKasGrubu: 'Baldır',
+      };
+    }
+
+    if (kucukTr === 'kalça' || kucukEn === 'glutes') {
+      return {
+        mod: 'kalca',
+        dbGrupAdi: 'Bacak',
+        gorunenKasGrubu: 'Kalça',
       };
     }
 
@@ -425,6 +433,20 @@ function reelsKasSorgusuCozumle(secilenKasBilgisi) {
       mod: 'baldir',
       dbGrupAdi: 'Bacak',
       gorunenKasGrubu: 'Baldır',
+    };
+  }
+
+  if (
+    hamMuscleId.toLowerCase() === 'glutes' ||
+    hamMuscleName.toLowerCase() === 'glutes' ||
+    hamMuscleGroup.toLocaleLowerCase('tr-TR') === 'kalça' ||
+    hamMuscleGroup.toLowerCase() === 'glutes' ||
+    hamDbGroup.toLocaleLowerCase('tr-TR') === 'kalça'
+  ) {
+    return {
+      mod: 'kalca',
+      dbGrupAdi: 'Bacak',
+      gorunenKasGrubu: 'Kalça',
     };
   }
 
@@ -484,8 +506,10 @@ export async function kasReelsHareketleriniGetir(secilenKasBilgisi, secenekler =
 
     if (hedef.mod === 'baldir') {
       sorgu = sorgu.eq('kas_adi', 'Calves');
+    } else if (hedef.mod === 'kalca') {
+      sorgu = sorgu.eq('kas_adi', 'Glutes');
     } else if (hedef.mod === 'bacak') {
-      sorgu = sorgu.eq('kas_grubu', 'Bacak').neq('kas_adi', 'Calves');
+      sorgu = sorgu.eq('kas_grubu', 'Bacak').neq('kas_adi', 'Calves').neq('kas_adi', 'Glutes');
     } else {
       sorgu = sorgu.eq('kas_grubu', hedef.dbGrupAdi);
     }
@@ -500,8 +524,11 @@ export async function kasReelsHareketleriniGetir(secilenKasBilgisi, secenekler =
       if (hedef.mod === 'baldir') {
         return kas.kas_adi === 'Calves';
       }
+      if (hedef.mod === 'kalca') {
+        return kas.kas_adi === 'Glutes';
+      }
       if (hedef.mod === 'bacak') {
-        return kas.kas_adi !== 'Calves';
+        return kas.kas_adi !== 'Calves' && kas.kas_adi !== 'Glutes';
       }
       return true;
     });

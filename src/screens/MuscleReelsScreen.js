@@ -33,6 +33,9 @@ export default function MuscleReelsScreen({ navigation, route }) {
     if (muscleId === 'Calves' || muscleGroup === 'Baldır') {
       return 'Baldır';
     }
+    if (muscleId === 'Glutes' || muscleGroup === 'Kalça') {
+      return 'Kalça';
+    }
     return muscleGroup || dbGroup || muscleName || 'Kas';
   }, [muscleId, muscleName, muscleGroup, dbGroup]);
 
