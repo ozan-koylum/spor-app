@@ -9,9 +9,7 @@ import {
 } from 'react-native';
 import Svg, { G, Path } from 'react-native-svg';
 import {
-  bodySilhouettePath,
   GROUP_OUTLINES,
-  headPath,
   IMAGE_HEIGHT,
   IMAGE_WIDTH,
   musclesData as defaultMusclesData,
@@ -19,15 +17,10 @@ import {
 } from './musclesData';
 
 const frontBodyImage = require('./onYuz2.png');
-
-// Arka görünüm (SVG silüet) renkleri
-const DARK_BODY_SILHOUETTE_COLOR = '#181B22';
-const DARK_HEAD_SILHOUETTE_COLOR = '#262B36';
-const DARK_GROUP_BASE_FILL = '#2E3442';
+const backBodyImage = require('./arkaYuz.png');
 
 // Seçilen kas grubu için profesyonel parlama ve tekil dış anahat renkleri
-const SELECTED_FILL_FRONT = 'rgba(231, 76, 60, 0.30)';
-const SELECTED_FILL_BACK = 'rgba(231, 76, 60, 0.78)';
+const SELECTED_FILL = 'rgba(231, 76, 60, 0.30)';
 const SELECTED_OUTER_GLOW = 'rgba(255, 59, 48, 0.45)';
 const SELECTED_OUTLINE_COLOR = '#FFFFFF';
 
@@ -53,7 +46,7 @@ const MuscleHitbox = memo(function MuscleHitbox({ muscle, onSelect }) {
 /**
  * @param {Object} props
  * @param {'front' | 'back'} [props.view='front'] - Gösterilecek vücut yönü
- * @param {string | null | undefined} props.selectedGroup - Seçili Türkçe ana kas grubu (ör. 'Göğüs', 'Bacak', 'Baldır')
+ * @param {string | null | undefined} props.selectedGroup - Seçili Türkçe ana kas grubu (ör. 'Göğüs', 'Kalça', 'Bacak', 'Baldır')
  * @param {(muscle: import('./musclesData').MuscleItem) => void} props.onSelect - Kas seçildiğinde çağrılır
  * @param {{ front: Array<any>, back: Array<any> }} [props.muscles] - Supabase ile birleştirilmiş canlı kas listesi
  * @param {number} [props.maxHeight] - Opsiyonel maksimum yükseklik
@@ -84,6 +77,7 @@ function BodyMap({
   );
 
   const isFront = view === 'front';
+  const activeBodyImage = isFront ? frontBodyImage : backBodyImage;
 
   // Seçilen kas grubuna ait tekil, temiz dış anahat (iç çizgi yok)
   const selectedOutlinePath = useMemo(() => {
@@ -91,12 +85,6 @@ function BodyMap({
     const viewOutlines = GROUP_OUTLINES[view];
     return viewOutlines ? viewOutlines[selectedGroup] || null : null;
   }, [view, selectedGroup]);
-
-  // Arka görünümdeki tüm ana kas gruplarının taban şekilleri (seçilmemişken temiz görünüm)
-  const backBaseGroups = useMemo(() => {
-    if (isFront) return [];
-    return Object.entries(GROUP_OUTLINES.back);
-  }, [isFront]);
 
   // Farklı ekran boyutlarına uyumlu en-boy oranı hesabı
   const displayHeight = useMemo(() => {
@@ -107,7 +95,7 @@ function BodyMap({
   const canvasWidth = Math.round(displayHeight * (IMAGE_WIDTH / IMAGE_HEIGHT));
 
   // Bir kas seçiliyse arka plan görselini hafifçe kısarak seçili kası öne çıkar
-  const frontImageOpacity = selectedOutlinePath ? 0.58 : 0.94;
+  const bodyImageOpacity = selectedOutlinePath ? 0.58 : 0.94;
 
   return (
     <View style={[styles.viewport, { height: displayHeight }]}>
@@ -121,18 +109,16 @@ function BodyMap({
           },
         ]}
       >
-        {/* 1. KATMAN: Ön Yüz Yüksek Çözünürlüklü PNG Görseli (Seçilmemişken hiçbir çizgi/maske kirliliği yok) */}
-        {isFront && (
-          <Image
-            source={frontBodyImage}
-            style={{
-              width: canvasWidth,
-              height: displayHeight,
-              opacity: frontImageOpacity,
-            }}
-            resizeMode="stretch"
-          />
-        )}
+        {/* 1. KATMAN: Yüksek Çözünürlüklü Ön / Arka Vücut PNG Görseli */}
+        <Image
+          source={activeBodyImage}
+          style={{
+            width: canvasWidth,
+            height: displayHeight,
+            opacity: bodyImageOpacity,
+          }}
+          resizeMode="stretch"
+        />
 
         {/* 2. KATMAN: Tekil Dış Anahat Vurgusu + Görünmez 23 Alt Kas Dokunma Katmanı */}
         <Svg
@@ -141,36 +127,13 @@ function BodyMap({
           viewBox={VIEWBOX_SIZE}
           style={StyleSheet.absoluteFill}
         >
-          {/* Arka görünüm taban silüeti ve temiz grup dolguları */}
-          {!isFront && (
-            <G>
-              <Path
-                d={bodySilhouettePath}
-                fill={DARK_BODY_SILHOUETTE_COLOR}
-                stroke="#2C3240"
-                strokeWidth={1.6}
-              />
-              <Path d={headPath} fill={DARK_HEAD_SILHOUETTE_COLOR} />
-              {backBaseGroups.map(([groupName, d]) => (
-                <Path
-                  key={`back-base-${groupName}`}
-                  d={d}
-                  fill={DARK_GROUP_BASE_FILL}
-                  stroke="#12141A"
-                  strokeWidth={1.4}
-                  strokeLinejoin="round"
-                />
-              ))}
-            </G>
-          )}
-
           {/* Seçili Kas Grubunun TEKİL, Pürüzsüz Dış Anahattı (İç içe geçen çizgi olmadan) */}
           {selectedOutlinePath && (
             <G pointerEvents="none">
               {/* Dış yumuşak kırmızı parlama halesi */}
               <Path
                 d={selectedOutlinePath}
-                fill={isFront ? SELECTED_FILL_FRONT : SELECTED_FILL_BACK}
+                fill={SELECTED_FILL}
                 stroke={SELECTED_OUTER_GLOW}
                 strokeWidth={6}
                 strokeLinejoin="round"

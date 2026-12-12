@@ -107,6 +107,7 @@ const ALL_MUSCLE_GROUP_PAYLOADS = [
   { label: 'Triceps', payload: { muscleId: 'Triceps Lateral', muscleName: 'Triceps Lateral', muscleGroup: 'Triceps', dbGroup: 'Triceps' } },
   { label: 'Ön Kol', payload: { muscleId: 'Forearms', muscleName: 'Forearms', muscleGroup: 'Ön Kol', dbGroup: 'Ön Kol' } },
   { label: 'Bacak', payload: { muscleId: 'Quads', muscleName: 'Quads', muscleGroup: 'Bacak', dbGroup: 'Bacak' } },
+  { label: 'Kalça', payload: { muscleId: 'Glutes', muscleName: 'Glutes', muscleGroup: 'Kalça', dbGroup: 'Bacak' } },
   { label: 'Baldır', payload: { muscleId: 'Calves', muscleName: 'Calves', muscleGroup: 'Baldır', dbGroup: 'Bacak' } },
   { label: 'Trapez', payload: { muscleId: 'Upper Traps', muscleName: 'Upper Traps', muscleGroup: 'Trapez', dbGroup: 'Trapez' } },
   { label: 'Sırt', payload: { muscleId: 'Lats', muscleName: 'Lats', muscleGroup: 'Sırt', dbGroup: 'Sırt' } },
@@ -309,13 +310,20 @@ test('kasReelsHareketleriniGetir: Triceps grubunda ortak hareketleri (EZ Bar Sku
   ]);
 });
 
-test('kasReelsHareketleriniGetir: Baldır (Calves) ve Bacak gruplarını sızıntısız olarak birbirinden ayırır', async () => {
+test('kasReelsHareketleriniGetir: Kalça (Glutes), Baldır (Calves) ve Bacak gruplarını sızıntısız olarak birbirinden ayırır', async () => {
   const { kasReelsHareketleriniGetir } = contracts;
 
   const baldirList = await kasReelsHareketleriniGetir({
     muscleId: 'Calves',
     muscleName: 'Calves',
     muscleGroup: 'Baldır',
+    dbGroup: 'Bacak',
+  });
+
+  const kalcaList = await kasReelsHareketleriniGetir({
+    muscleId: 'Glutes',
+    muscleName: 'Glutes',
+    muscleGroup: 'Kalça',
     dbGroup: 'Bacak',
   });
 
@@ -335,20 +343,34 @@ test('kasReelsHareketleriniGetir: Baldır (Calves) ve Bacak gruplarını sızın
     );
   }
 
-  assert.ok(bacakList.length >= 15, 'Bacak grubunda en az 15 egzersiz olmalı');
+  assert.equal(kalcaList.length, 3, 'Kalça grubunda 3 Glutes egzersizi olmalı');
+  for (const item of kalcaList) {
+    assert.equal(item.kas_grubu, 'Kalça');
+    assert.ok(
+      item.etkilenen_kaslar.every((k) => k.kas_adi === 'Glutes'),
+      `Kalça listesine Glutes dışı alt kas sızdı: ${JSON.stringify(item.etkilenen_kaslar)}`
+    );
+  }
+
+  assert.ok(bacakList.length >= 13, 'Bacak grubunda en az 13 egzersiz olmalı');
   for (const item of bacakList) {
     assert.equal(item.kas_grubu, 'Bacak');
     assert.ok(
-      item.etkilenen_kaslar.every((k) => k.kas_adi !== 'Calves'),
-      `Bacak listesine Calves egzersizi sızdı: ${item.hareket_adi}`
+      item.etkilenen_kaslar.every((k) => k.kas_adi !== 'Calves' && k.kas_adi !== 'Glutes'),
+      `Bacak listesine Calves veya Glutes egzersizi sızdı: ${item.hareket_adi}`
     );
   }
 
   const baldirNames = new Set(baldirList.map((i) => i.hareket_adi));
+  const kalcaNames = new Set(kalcaList.map((i) => i.hareket_adi));
   for (const item of bacakList) {
     assert.ok(
       !baldirNames.has(item.hareket_adi),
       `Bacak ve Baldır arasında ortak/sızan hareket bulunmamalı: ${item.hareket_adi}`
+    );
+    assert.ok(
+      !kalcaNames.has(item.hareket_adi),
+      `Bacak ve Kalça arasında ortak/sızan hareket bulunmamalı: ${item.hareket_adi}`
     );
   }
 });
