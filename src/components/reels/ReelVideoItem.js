@@ -9,7 +9,124 @@ import {
   StyleSheet,
   Text,
   View,
+  Alert,
+  Linking,
 } from 'react-native';
+
+
+const EXERCISE_YOUTUBE_IDS = new Map([
+
+// Boyun
+  ['neck curl harness', 'W5wVynZhKoQ'],
+  ['harness lateral neck flexion', 'mphW7FCQatM'],
+  ['neck curl plate', 'U0sH-DhMIjw'],
+  ['neck rotation', 'TWE4jZXtFcY'],
+
+// Göğüs
+  ['incline chest press machine', 'ycJk61Olw1Q'],
+  ['pecdeck fly', 'YG5RHe7xdmw'],
+  ['smith machine incline bench press', 'aUlH2SxNPPA'],
+  ['incline bench press', 'BjGLs6KGWUc'],
+  ['dumbbell incline chest press', 'DnV3R4vp3K0'],
+  ['close grip bench press', 'LJeqLAmJLfs'],
+  ['weighted dips', 'UZ_kEpmACZ4'],
+  ['decline chest press machine', '_DsWm45BCqg'],
+  ['larsen press', 'jsEVuisSh24'],
+  ['chest press machine', 'P8Hx90LdGH4'],
+  ['double pause bench press', 'O4o5wJbpZqI'],
+
+// Karın
+  ['barbell ab rollout', 'bgVyZhY1Qp0'],
+  ['dragon fly situps', 'sCCNn7D3Jg4'],
+  ['ab rollout', 'PK4n7qJpOhM'],
+  ['ghd sit up', '1pbZ8mX2D1U'],
+  ['feet elevated side plank', 'KQPMS63C_qs'],
+  ['cable side bend', 'GIDwdm_xz9I'],
+  ['squat position pallof hold', 'eGd1-3kkgTU'],
+  ['cable high to low chop', 'oe-1PHcREwY'],
+
+  // Omuz
+  ['arnold press', 'jeJttN2EWCo'],
+  ['smith machine overhead press', '_A_833vEtls'],
+  ['cable front raise', 'vtH93qBItdk'],
+  ['machine overhead press', '-8-mP7NoV94'],
+  ['cable lateral raise', 'Z5FA9aq3L6A'],
+  ['chest supported dumbbell lateral raise', '_YFPt-aqjIA'],
+  ['machine lateral raise', 'AydmHFgOn6U'],
+  ['dumbbell lateral raise', 'XPPfnSEATJA'],
+  ['reverse fly machine', 'BsAavJgCqZU'],
+  ['single arm cable reverse', '-fNkBAm7YyM'],
+  ['chest supported dumbbell reverse fly', 'JWcFGlSM1e8'],
+  ['dumbbell reverse fly', 'PpTFvRTYfpw'],
+
+  // Biceps
+  ['cable face away curl', 'bgjok1aL7Nk'],
+  ['preacher curl machine', 'g7hiWfUH6i8'],
+  ['single arm dumbbell preacher curl', 'CkOp9ZTjid8'],
+  ['dumbbell incline curl', 'HhHHBj3qTJ4'],
+  ['alternating dumbbell curl', 'o2Tma5Cek48'],
+
+  // Triceps
+  ['single arm cable overhead extension', 'w3iAESGWK6M'],
+  ['single arm supinated pushdown', 'js-QpydUk80'],
+  ['cable overhead extension', 'j6wrmhfUE_8'],
+  ['dumbbell skull crusher', 'cxr4FOnCFm8'],
+  ['ez bar skull crusher', 'eluOhtYkm-0'],
+  ['triceps pushdown', 'Io5jKW08UlQ'],
+
+  // Ön Kol
+  ['wrist extension', '-06PlhD_aXE'],
+  ['barbell hold', '5SGElpFU6MQ'],
+  ['plate hold', 'jFTV3DQf3HE'],
+  ['wrist curl', '3VLTzIrnb5g'],
+
+  // Bacak
+  ['tempo squat', 'mmb618X9Ieg'],
+  ['hack squat', 'ZuVfT__ePcU'],
+  ['leg extension', '4ZDm5EbiFI8'],
+  ['pause back squat', 'awOK70LVF-g'],
+  ['hip thruster', 'aweBS7K71l8'],
+  ['barbell glute bridge', '7ioCNPJa6pg'],
+  ['machine glute kickback', '0ezIRbkqzoI'],
+  ['barbell good morning', 'iKVL3cJAKu8'],
+  ['barbell stiff leg deadlift', '7wOKuiq9tnc'],
+  ['seated leg curl', 'G5iP_YcDQdE'],
+  ['mountain climbers', 'De3Gl-nC7IQ'],
+  ['toes to bar', 'UmWDstJQz9Y'],
+  ['alternating v-ups', 'dFVjNxRREKk'],
+  ['pause low bar squat', 'nknf16JJTZo'],
+  ['machine seated hip adduction', '6xN2lZXVqq4'],
+  ['pause sumo deadlift', 'AAjbDc-SWcY'],
+
+  // Baldır
+  ['smith machine calf raise', 'U98OKzcHbhk'],
+  ['leg press machine calf raise', 'OMUvfMZOcSA'],
+  ['single leg dumbbell calf raise', 'QVmvkT5tByg'],
+  ['single leg calf raise', 'qPd73snQfUs'],
+
+  // Trapez
+  ['smith machine shrug', '8ppOGwvaFko'],
+  ['rack hold', 'Fw3Tc7ysmBg'],
+  ['cable shrug', 'ui1M6Il4FT0'],
+  ['cheat row', 'tv-kguzaWjA'],
+  ['chest supported t bar row', 'lbeY11qtE-0'],
+  ['chest supported wide grip row', 'vaWX1VF_3tw'],
+  ['wide grip barbell row', 'qpEAny-K-A8'],
+  ['chest supported elbowing row', 'RSbv8SnWEFw'],
+
+  // Sırt
+  ['cable external rotation', 'N9NbDDSE4yQ'],
+  ['prone external rotation', '0PGiyOjQhtU'],
+  ['seated cable face pull', '4UhV4cCkugM'],
+  ['single arm machine row', 'XKctRJRN5LQ'],
+  ['weighted pull up', 'EGxz6M0ABKY'],
+  ['lat pulldown wide grip', '7JnP8dFbS14'],
+  ['weighted chin up', 'ktTWlfShrP8'],
+  ['pause deadlift', 'Dj2Mc1fzntU'],
+  ['conventional deadlift', 'pWybO8rWuLI'],
+
+
+]);
 
 /**
  * @typedef {import('../../services/contracts').ReelsHareketKaydi} ReelsHareketKaydi
@@ -296,6 +413,19 @@ function ReelVideoItem({
   const affectedMusclesText = useMemo(() => formatAffectedMuscles(item), [item]);
   const safeBottomPadding = Math.max(bottomInset, 18);
 
+const exerciseKey = item?.hareket_adi?.trim().toLowerCase();
+const youtubeId = EXERCISE_YOUTUBE_IDS.get(exerciseKey);
+
+async function handleOpenYoutube() {
+  if (!youtubeId) return;
+
+  try {
+    await Linking.openURL(`https://www.youtube.com/watch?v=${youtubeId}`);
+  } catch {
+    Alert.alert('Video açılamadı', 'Bağlantını kontrol edip tekrar dene.');
+  }
+}
+
   return (
     <View style={[styles.page, { height }]}>
       {/* Video Oynatıcı veya Hafif Bellek Korumalı Placeholder */}
@@ -346,7 +476,7 @@ function ReelVideoItem({
         pointerEvents="box-none"
         style={[styles.bottomOverlayWrapper, { paddingBottom: safeBottomPadding }]}
       >
-        <View pointerEvents="none" style={styles.metadataCard}>
+        <View pointerEvents="box-none" style={styles.metadataCard}>
           {/* Sıralama & Etki Seviyesi Rozet Satırı */}
           <View style={styles.impactHeaderRow}>
             <View style={styles.rankPill}>
@@ -393,7 +523,13 @@ function ReelVideoItem({
           <Text numberOfLines={2} style={styles.exerciseTitle}>
             {item.hareket_adi}
           </Text>
-
+{youtubeId ? (
+  <Pressable onPress={handleOpenYoutube} accessibilityRole="button">
+    <Text style={{ color: '#fff', fontWeight: '600', paddingVertical: 8 }}>
+      YouTube’da izle
+    </Text>
+  </Pressable>
+) : null}
           {/* Zorluk Seviyesi + Kas Grubu Etiketleri */}
           <View style={styles.tagsRow}>
             <View
