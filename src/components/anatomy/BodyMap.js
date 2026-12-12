@@ -9,15 +9,23 @@ import {
 } from 'react-native';
 import Svg, { G, Path } from 'react-native-svg';
 import {
-  GROUP_OUTLINES,
+  buildMusclesData,
+  getGroupOutline,
   IMAGE_HEIGHT,
   IMAGE_WIDTH,
-  musclesData as defaultMusclesData,
   VIEWBOX_SIZE,
 } from './musclesData';
 
-const frontBodyImage = require('./onYuz2.png');
-const backBodyImage = require('./arkaYuz.png');
+const BODY_IMAGES = {
+  male: {
+    front: require('./onYuz2.png'),
+    back: require('./arkaYuz.png'),
+  },
+  female: {
+    front: require('./kadinOn.png'),
+    back: require('./kadinArka.png'),
+  },
+};
 
 // Seçilen kas grubu için profesyonel parlama ve tekil dış anahat renkleri
 const SELECTED_FILL = 'rgba(231, 76, 60, 0.30)';
@@ -46,6 +54,7 @@ const MuscleHitbox = memo(function MuscleHitbox({ muscle, onSelect }) {
 /**
  * @param {Object} props
  * @param {'front' | 'back'} [props.view='front'] - Gösterilecek vücut yönü
+ * @param {'male' | 'female'} [props.gender='male'] - Gösterilecek model cinsiyeti
  * @param {string | null | undefined} props.selectedGroup - Seçili Türkçe ana kas grubu (ör. 'Göğüs', 'Kalça', 'Bacak', 'Baldır')
  * @param {(muscle: import('./musclesData').MuscleItem) => void} props.onSelect - Kas seçildiğinde çağrılır
  * @param {{ front: Array<any>, back: Array<any> }} [props.muscles] - Supabase ile birleştirilmiş canlı kas listesi
@@ -53,6 +62,7 @@ const MuscleHitbox = memo(function MuscleHitbox({ muscle, onSelect }) {
  */
 function BodyMap({
   view = 'front',
+  gender = 'male',
   selectedGroup,
   onSelect,
   muscles,
@@ -61,6 +71,9 @@ function BodyMap({
   const { height: windowHeight } = useWindowDimensions();
   const fadeAnim = useRef(new Animated.Value(1)).current;
 
+  const genderKey = gender === 'female' ? 'female' : 'male';
+  const viewKey = view === 'back' ? 'back' : 'front';
+
   useEffect(() => {
     fadeAnim.setValue(0.35);
     Animated.timing(fadeAnim, {
@@ -68,23 +81,26 @@ function BodyMap({
       duration: 180,
       useNativeDriver: true,
     }).start();
-  }, [view, fadeAnim]);
+  }, [viewKey, genderKey, fadeAnim]);
 
-  const activeMusclesMap = muscles || defaultMusclesData;
-  const currentMuscles = useMemo(
-    () => activeMusclesMap[view] || activeMusclesMap.front,
-    [activeMusclesMap, view]
+  const fallbackMusclesMap = useMemo(
+    () => buildMusclesData([], genderKey),
+    [genderKey]
   );
 
-  const isFront = view === 'front';
-  const activeBodyImage = isFront ? frontBodyImage : backBodyImage;
+  const activeMusclesMap = muscles || fallbackMusclesMap;
+  const currentMuscles = useMemo(
+    () => activeMusclesMap[viewKey] || activeMusclesMap.front,
+    [activeMusclesMap, viewKey]
+  );
 
-  // Seçilen kas grubuna ait tekil, temiz dış anahat (iç çizgi yok)
-  const selectedOutlinePath = useMemo(() => {
-    if (!selectedGroup) return null;
-    const viewOutlines = GROUP_OUTLINES[view];
-    return viewOutlines ? viewOutlines[selectedGroup] || null : null;
-  }, [view, selectedGroup]);
+  const activeBodyImage = BODY_IMAGES[genderKey][viewKey];
+
+  // Seçilen cinsiyet, görünüm ve kas grubuna ait tekil, temiz dış anahat (iç çizgi yok)
+  const selectedOutlinePath = useMemo(
+    () => getGroupOutline(genderKey, viewKey, selectedGroup),
+    [genderKey, viewKey, selectedGroup]
+  );
 
   // Farklı ekran boyutlarına uyumlu en-boy oranı hesabı
   const displayHeight = useMemo(() => {
@@ -109,7 +125,7 @@ function BodyMap({
           },
         ]}
       >
-        {/* 1. KATMAN: Yüksek Çözünürlüklü Ön / Arka Vücut PNG Görseli */}
+        {/* 1. KATMAN: Yüksek Çözünürlüklü Erkek / Kadın ve Ön / Arka Vücut PNG Görseli */}
         <Image
           source={activeBodyImage}
           style={{
@@ -155,7 +171,7 @@ function BodyMap({
           <G>
             {currentMuscles.map((muscle) => (
               <MuscleHitbox
-                key={`${view}-${muscle.id}`}
+                key={`${genderKey}-${viewKey}-${muscle.id}`}
                 muscle={muscle}
                 onSelect={onSelect}
               />

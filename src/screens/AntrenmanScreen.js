@@ -32,7 +32,9 @@ export default function AntrenmanScreen({ navigation }) {
   const isFocused = useIsFocused();
 
   const [searchText, setSearchText] = useState('');
-  const [gender, setGender] = useState('male');
+  const [gender, setGender] = useState(
+    /** @type {'male' | 'female'} */ ('male')
+  );
   const [bodyView, setBodyView] = useState(
     /** @type {'front' | 'back'} */ ('front')
   );
@@ -97,8 +99,11 @@ export default function AntrenmanScreen({ navigation }) {
     };
   }, []);
 
-  // Supabase kas verilerini SVG anatomi geometrisiyle birleştir
-  const musclesMap = useMemo(() => buildMusclesData(dbMuscles), [dbMuscles]);
+  // Supabase kas verilerini seçili cinsiyetin SVG anatomi geometrisiyle birleştir
+  const musclesMap = useMemo(
+    () => buildMusclesData(dbMuscles, gender),
+    [dbMuscles, gender]
+  );
 
   // Arama çubuğu için tekil Türkçe ana kas grupları listesi
   const searchableGroups = useMemo(() => {
@@ -308,6 +313,7 @@ export default function AntrenmanScreen({ navigation }) {
         {/* Tıklanabilir BodyMap Bileşeni */}
         <BodyMap
           view={bodyView}
+          gender={gender}
           selectedGroup={selectedMuscle?.group}
           muscles={musclesMap}
           onSelect={handleSelectMuscle}
